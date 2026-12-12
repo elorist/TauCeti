@@ -8,7 +8,6 @@ module
 public import TauCeti.Analysis.Normed.Module.UMD.Basic
 public import TauCeti.Probability.Martingale.PaleyWalsh.Bochner
 import TauCeti.MeasureTheory.Function.Lp.Basic
-import TauCeti.MeasureTheory.Function.Lp.FiniteFamily
 import TauCeti.MeasureTheory.Function.Lp.Indicator
 
 /-!
@@ -47,15 +46,23 @@ theorem CubeBound.bochner (h : CubeBound 𝕜 E p C) (hp : p ≠ ∞) :
     CubeBound 𝕜 (Lp E p ν) p C := by
   rw [cubeBound_iff]
   intro n v c hc
-  apply eLpNorm_le_mul_of_ae_section_le _ _ hp
-  have hcoe := ae_all_iff.2 fun e ↦ coeFn_paleyWalshCube (0 : Lp E p ν) v n e
-  have hcoe' := ae_all_iff.2 fun e ↦
-    coeFn_paleyWalshCube (0 : Lp E p ν) (fun k a ↦ c k • v k a) n e
-  have hsmul : ∀ᵐ t ∂ν, ∀ k a, (c k • v k a : Lp E p ν) t = c k • v k a t :=
-    ae_all_iff.2 fun k ↦ ae_all_iff.2 fun a ↦ Lp.coeFn_smul (c k) (v k a)
-  filter_upwards [hcoe, hcoe', hsmul, Lp.coeFn_zero E p ν] with t ht ht' hs hzero
-  simpa only [ht, ht', hs, hzero, Pi.zero_apply, Pi.smul_apply] using
-    (cubeBound_iff.mp h) n (fun k a ↦ v k a t) c hc
+  let r : ℕ → (Fin n → Bool) → Bool := fun k e ↦ if h : k < n then e ⟨k, h⟩ else false
+  have hprefix : bitPrefix r n = id := by
+    funext e i
+    simp [bitPrefix_apply, r, i.isLt]
+  have hsection : ∀ᵐ t ∂ν,
+      eLpNorm (paleyWalshProcess r ((1 : 𝕜) • (0 : Lp E p ν) t)
+        (fun k a ↦ c k • v k a t) n) p (uniformOn Set.univ) ≤
+      C * eLpNorm (paleyWalshProcess r ((0 : Lp E p ν) t)
+        (fun k a ↦ v k a t) n) p (uniformOn Set.univ) := by
+    filter_upwards [Lp.coeFn_zero E p ν] with t ht
+    simpa only [paleyWalshProcess_eq_comp_bitPrefix, Int.toNat_natCast, hprefix,
+      Function.comp_id, ht, Pi.zero_apply, smul_zero] using
+        (cubeBound_iff.mp h) n (fun k a ↦ v k a t) c hc
+  simpa only [paleyWalshProcess_eq_comp_bitPrefix, Int.toNat_natCast, hprefix,
+    Function.comp_id, smul_zero] using
+      paleyWalshProcess_transform_bound_Lp_of_ae (uniformOn Set.univ) r hp
+        (n : ℤ) (1 : 𝕜) c (0 : Lp E p ν) v hsection
 
 /-- The optimal cube constant cannot increase on passing to a Bochner space at the matching
 finite exponent, even if the measure has no set of positive finite mass. -/
@@ -71,16 +78,7 @@ theorem cubeBound_bochner_iff (hp : p ≠ ∞) {s : Set α} (hs : MeasurableSet 
   intro h
   rw [cubeBound_iff]
   intro n v c hc
-  have hp0 : p ≠ 0 := (zero_lt_one.trans_le (Fact.out : 1 ≤ p)).ne'
   let J : E →ₗ[𝕜] Lp E p ν := indicatorConstLpₗ 𝕜 p hs hs_top
-  have hnorm (f : (Fin n → Bool) → E) :
-      eLpNorm (fun e ↦ J (f e)) p (uniformOn Set.univ) =
-        ν s ^ (1 / p.toReal) * eLpNorm f p (uniformOn Set.univ) := by
-    rw [← eLpNorm_eNorm _ AEStronglyMeasurable.of_discrete]
-    simp only [J, indicatorConstLpₗ_apply, eNorm_indicatorConstLp hp0 hp hs hs_top,
-      mul_comm _ (ν s ^ (1 / p.toReal))]
-    rw [eLpNorm_const_mul_ennreal AEStronglyMeasurable.of_discrete,
-      eLpNorm_eNorm _ AEStronglyMeasurable.of_discrete]
   have hmap (w : (k : ℕ) → (Fin k → Bool) → E) :
       paleyWalshCube 0 (fun k a ↦ J (w k a)) n =
         fun e ↦ J (paleyWalshCube 0 w n e) := by
@@ -88,13 +86,9 @@ theorem cubeBound_bochner_iff (hp : p ≠ ∞) {s : Set α} (hs : MeasurableSet 
     simp only [map_paleyWalshCube, map_zero]
   have htest := (cubeBound_iff.mp h) n (fun k a ↦ J (v k a)) c hc
   simp_rw [← J.map_smul] at htest
-  rw [hmap, hnorm, hmap, hnorm] at htest
-  rw [mul_left_comm (C : ℝ≥0∞)] at htest
-  have hmass0 : ν s ^ (1 / p.toReal) ≠ 0 := by
-    exact fun hz ↦ hs0 ((ENNReal.rpow_eq_zero_iff_of_pos
-      (one_div_pos.2 (ENNReal.toReal_pos hp0 hp))).1 hz)
-  exact (ENNReal.mul_le_mul_iff_right hmass0
-    (ENNReal.rpow_ne_top_of_nonneg (by positivity) hs_top)).1 htest
+  rw [hmap, hmap] at htest
+  exact (eLpNorm_indicatorConstLp_comp_le_mul_iff hp hs hs0
+    hs_top _ _ C).mp htest
 
 /-- A Bochner space at a matching finite exponent has the same optimal cube constant as its
 fibre whenever the measure has a measurable set of positive finite mass. -/
