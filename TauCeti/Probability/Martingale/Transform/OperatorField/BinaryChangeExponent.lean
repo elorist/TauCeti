@@ -9,6 +9,7 @@ public import TauCeti.Probability.Martingale.Transform.Maximal.PredictableJumps
 public import TauCeti.Probability.Martingale.Transform.OperatorField.Basic
 import TauCeti.MeasureTheory.Function.Lorentz
 import TauCeti.Probability.Martingale.OnCover.Stopping
+import TauCeti.Probability.Martingale.Transform.Maximal.ConjugateFactor
 import TauCeti.Probability.Martingale.Transform.Normalization
 import TauCeti.Probability.Martingale.Transform.OperatorField.DualBound
 import TauCeti.Probability.Martingale.Transform.OperatorField.Duality
@@ -46,36 +47,6 @@ open MeasureTheory ProbabilityTheory Finset Filter
 open scoped ENNReal NNReal
 
 namespace TauCeti
-
-/-- The direct binary constant is at most the comparison constant when `1 / p + 1 / q ≤ 1`. -/
-private theorem binary_constant_le {p q : ℝ} (hp : 1 < p) (hq : 1 < q) (hs : p⁻¹ + q⁻¹ ≤ 1) :
-    2 ^ (p⁻¹ + q⁻¹ + 1) * (3 * Real.exp 1 + 1) * (1 + p / q) * (p / (p - 1)) ≤
-      8 * (3 * Real.exp 1 + 1) * (p / q + p / (p - 1) / (q / (q - 1))) := by
-  have h₂ : (2 : ℝ) ^ (p⁻¹ + q⁻¹ + 1) ≤ 4 :=
-    (Real.rpow_le_rpow_of_exponent_le one_le_two (by linarith : p⁻¹ + q⁻¹ + 1 ≤ 2)).trans
-      (by norm_num)
-  have hp₀ : 0 < p - 1 := by linarith
-  have hq₀ : 0 < q - 1 := by linarith
-  -- `1 / p + 1 / q ≤ 1` means `p + q ≤ p q`, which forces `p + q ≥ 4`.
-  have hpq : p + q ≤ p * q := by
-    rwa [inv_add_inv (by positivity) (by positivity), div_le_one (by positivity)] at hs
-  have h₄ : 4 ≤ p + q := by nlinarith [sq_nonneg (p - q)]
-  have hmain : (1 + p / q) * (p / (p - 1)) ≤ 2 * (p / q + p / (p - 1) / (q / (q - 1))) := by
-    have e₁ : (1 + p / q) * (p / (p - 1)) = (p + q) * p / (q * (p - 1)) := by
-      field_simp
-      ring
-    have e₂ : 2 * (p / q + p / (p - 1) / (q / (q - 1))) =
-        2 * (p + q - 2) * p / (q * (p - 1)) := by
-      field_simp
-      ring
-    rw [e₁, e₂]
-    gcongr
-    linarith
-  calc 2 ^ (p⁻¹ + q⁻¹ + 1) * (3 * Real.exp 1 + 1) * (1 + p / q) * (p / (p - 1))
-      = 2 ^ (p⁻¹ + q⁻¹ + 1) * (3 * Real.exp 1 + 1) * ((1 + p / q) * (p / (p - 1))) := by ring
-    _ ≤ 4 * (3 * Real.exp 1 + 1) * (2 * (p / q + p / (p - 1) / (q / (q - 1)))) := by
-      gcongr
-    _ = _ := by ring
 
 namespace IsPaleyWalshFiltration
 
@@ -336,8 +307,7 @@ private theorem eLpNorm_martingaleTransform_le_of_adjoint (hF : IsPaleyWalshFilt
     (hfn : MemLp (f n) (.ofReal p) μ) :
     eLpNorm (martingaleTransform z v 0 f n) (.ofReal p) μ ≤
       ENNReal.ofReal (2 ^ ((p / (p - 1))⁻¹ + (q / (q - 1))⁻¹ + 1) * (3 * Real.exp 1 + 1) *
-        (1 + p / (p - 1) / (q / (q - 1))) * (p / (p - 1) / (p / (p - 1) - 1))) * K *
-          eLpNorm (f n) (.ofReal p) μ := by
+        (1 + p / (p - 1) / (q / (q - 1))) * p) * K * eLpNorm (f n) (.ofReal p) μ := by
   have := hF.iIndepFun.isProbabilityMeasure
   have hq₁ : 1 ≤ ENNReal.ofReal q := ENNReal.one_le_ofReal.2 hq.le
   have hp' : 1 < p / (p - 1) := (one_lt_div (by linarith)).2 (by linarith)
@@ -382,7 +352,11 @@ private theorem eLpNorm_martingaleTransform_le_of_adjoint (hF : IsPaleyWalshFilt
           (l.opNorm_comp_le (z₁ ω)).trans (mul_le_mul_of_nonneg_left (hz₁K ω) (norm_nonneg l))⟩
       (fun j l ↦ (ContinuousLinearMap.apply ℝ (StrongDual ℝ E) l).continuous
         |>.comp_stronglyMeasurable (hv₁' j)) hK₃ hg n hgn) hf hfn
-  rwa [eLpNorm_congr_ae (heq f hf n), min_self] at h
+  have hpp : p / (p - 1) / (p / (p - 1) - 1) = p := by
+    have : p - 1 ≠ 0 := by linarith
+    field_simp
+    ring
+  rwa [eLpNorm_congr_ae (heq f hf n), min_self, hpp] at h
 
 /-- **Comparison of strong transform bounds on binary filtrations.** Let `F` be a Paley–Walsh
 filtration, `1 < p, q < ∞`, and let the coefficients `z` and `v j` be measurable at time `0` and
@@ -403,24 +377,12 @@ theorem eLpNorm_martingaleTransform_le_of_strong_bound (hF : IsPaleyWalshFiltrat
     eLpNorm (martingaleTransform z v 0 f n) (.ofReal p) μ ≤
       ENNReal.ofReal (8 * (3 * Real.exp 1 + 1) * (p / q + p / (p - 1) / (q / (q - 1)))) * K *
         eLpNorm (f n) (.ofReal p) μ := by
-  -- Use the direct estimate when `1 / p + 1 / q ≤ 1`, and the adjoint one otherwise.
-  rcases le_total (p⁻¹ + q⁻¹) 1 with hs | hs
-  · refine (hF.eLpNorm_martingaleTransform_le_of_start hp hq hz hzC hv hK hf n hfn).trans ?_
-    gcongr ENNReal.ofReal ?_ * _ * _
-    exact binary_constant_le hp hq hs
-  · refine (hF.eLpNorm_martingaleTransform_le_of_adjoint hp hq hz hzC hv hvC hK hf n hfn).trans ?_
-    have hinv {t : ℝ} (ht : 1 < t) : (t / (t - 1))⁻¹ = 1 - t⁻¹ := by
-      have : t ≠ 0 := by linarith
-      field_simp
-    have hcan {t : ℝ} (ht : 1 < t) : t / (t - 1) / (t / (t - 1) - 1) = t := by
-      have : t - 1 ≠ 0 := by linarith
-      field_simp
-      ring
-    have hp' : 1 < p / (p - 1) := (one_lt_div (by linarith)).2 (by linarith)
-    have hq' : 1 < q / (q - 1) := (one_lt_div (by linarith)).2 (by linarith)
-    gcongr ENNReal.ofReal ?_ * _ * _
-    refine (binary_constant_le hp' hq' (by rw [hinv hp, hinv hq]; linarith)).trans_eq ?_
-    rw [hcan hp, hcan hq, add_comm (p / (p - 1) / (q / (q - 1)))]
+  -- The smaller of the direct and the adjoint factors is at most the comparison constant.
+  rcases min_le_iff.1 (min_binary_extrapolation_constants_le hp hq) with h | h
+  · exact (hF.eLpNorm_martingaleTransform_le_of_start hp hq hz hzC hv hK hf n hfn).trans
+      (by gcongr)
+  · exact (hF.eLpNorm_martingaleTransform_le_of_adjoint hp hq hz hzC hv hvC hK hf n hfn).trans
+      (by gcongr)
 
 end Transform
 
