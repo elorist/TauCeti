@@ -29,9 +29,9 @@ the factor `2 ^ (1 + s) (3 e + 1) p p' s` relative to `K`, where `s = 1 / p + 1 
 estimate applies to the adjoint transform from `q'` to `p'`, with `s` replaced by `2 - s`, and
 duality returns to `p`. For the adjoint, the coefficients on the window are first replaced by
 atom averages (`TauCeti.exists_predictable_adjoint_coefficients`), whose Banach adjoints are
-strongly predictable. Thus no measurability of the adjoint coefficients is assumed. With
-`a = 1 / p`, `b = 1 / q` and `D = a (1 - b) + (1 - a) b`, the smaller of the two factors is at
-most `8 (3 e + 1) p p' D`, and `p p' D = p / q + p' / q'`.
+strongly predictable. Thus no measurability of the adjoint coefficients is assumed. The
+smaller of the two factors is at most `8 (3 e + 1) (p / q + p' / q')`
+(`TauCeti.min_binary_extrapolation_constants_le`).
 
 ## References
 
@@ -310,12 +310,10 @@ private theorem eLpNorm_martingaleTransform_le_of_adjoint (hF : IsPaleyWalshFilt
         (1 + p / (p - 1) / (q / (q - 1))) * p) * K * eLpNorm (f n) (.ofReal p) μ := by
   have := hF.iIndepFun.isProbabilityMeasure
   have hq₁ : 1 ≤ ENNReal.ofReal q := ENNReal.one_le_ofReal.2 hq.le
-  have hp' : 1 < p / (p - 1) := (one_lt_div (by linarith)).2 (by linarith)
-  have hq' : 1 < q / (q - 1) := (one_lt_div (by linarith)).2 (by linarith)
-  have : (ENNReal.ofReal p).HolderConjugate (ENNReal.ofReal (p / (p - 1))) :=
-    ((Real.holderConjugate_iff_eq_conjExponent hp).2 rfl).ennrealOfReal
-  have : (ENNReal.ofReal q).HolderConjugate (ENNReal.ofReal (q / (q - 1))) :=
-    ((Real.holderConjugate_iff_eq_conjExponent hq).2 rfl).ennrealOfReal
+  have hpc : p.HolderConjugate (p / (p - 1)) := (Real.holderConjugate_iff_eq_conjExponent hp).2 rfl
+  have hqc : q.HolderConjugate (q / (q - 1)) := (Real.holderConjugate_iff_eq_conjExponent hq).2 rfl
+  have := hpc.ennrealOfReal
+  have := hqc.ennrealOfReal
   obtain ⟨z₁, v₁, hz₁, hv₁, ⟨C₀, hz₁K⟩, hv₁K, hz₁', hv₁', heq⟩ :=
     hF.exists_window_coefficients hz hzC hv hvC n
   have hz₁x (x : E) : StronglyMeasurable[F 0] fun ω ↦ z₁ ω x :=
@@ -344,7 +342,7 @@ private theorem eLpNorm_martingaleTransform_le_of_adjoint (hF : IsPaleyWalshFilt
   -- Extrapolate the adjoint transform from `q'` to `p'` and return to `p` by duality.
   have h := eLpNorm_martingaleTransform_le_of_adjoint_bound (Int.natCast_nonneg n) hz₁x hz₁C
     (fun j _ x ↦ hv₁x j x) (fun j _ ↦ hv₁C j)
-    (fun g hg hgn ↦ hF.eLpNorm_martingaleTransform_le_of_start hp' hq'
+    (fun g hg hgn ↦ hF.eLpNorm_martingaleTransform_le_of_start hpc.symm.lt hqc.symm.lt
       (fun l ↦ (ContinuousLinearMap.apply ℝ (StrongDual ℝ E) l).continuous
         |>.comp_stronglyMeasurable hz₁')
       ⟨C₀, fun l ↦ .of_forall fun ω ↦ by
@@ -352,11 +350,7 @@ private theorem eLpNorm_martingaleTransform_le_of_adjoint (hF : IsPaleyWalshFilt
           (l.opNorm_comp_le (z₁ ω)).trans (mul_le_mul_of_nonneg_left (hz₁K ω) (norm_nonneg l))⟩
       (fun j l ↦ (ContinuousLinearMap.apply ℝ (StrongDual ℝ E) l).continuous
         |>.comp_stronglyMeasurable (hv₁' j)) hK₃ hg n hgn) hf hfn
-  have hpp : p / (p - 1) / (p / (p - 1) - 1) = p := by
-    have : p - 1 ≠ 0 := by linarith
-    field_simp
-    ring
-  rwa [eLpNorm_congr_ae (heq f hf n), min_self, hpp] at h
+  rwa [eLpNorm_congr_ae (heq f hf n), min_self, ← hpc.symm.conjugate_eq] at h
 
 /-- **Comparison of strong transform bounds on binary filtrations.** Let `F` be a Paley–Walsh
 filtration, `1 < p, q < ∞`, and let the coefficients `z` and `v j` be measurable at time `0` and
