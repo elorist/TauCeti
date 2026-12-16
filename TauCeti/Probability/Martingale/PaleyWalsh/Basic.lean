@@ -455,6 +455,17 @@ theorem ae_eq_setIntegral_bitPrefix [CompleteSpace E] (hF : IsPaleyWalshFiltrati
   exact (condExp_of_aestronglyMeasurable' (F.le n) hgm hg).symm.trans <| h.trans <|
     condExp_comap_bitPrefix_ae_eq hF.measurable hF.iIndepFun hF.measure_preimage_singleton _ hg
 
+/-- An integrable function measurable at time `0` of a Paley–Walsh filtration is, up to a null
+set, the constant given by its integral. -/
+theorem ae_eq_integral [CompleteSpace E] (hF : IsPaleyWalshFiltration μ F r) {g : Ω → E}
+    (hgm : AEStronglyMeasurable[F 0] g μ) (hg : Integrable g μ) :
+    g =ᵐ[μ] fun _ ↦ ∫ ω, g ω ∂μ := by
+  -- The first `0` bits determine nothing: their only atom is the whole space.
+  have huniv (ω : Ω) : bitPrefix r 0 ⁻¹' {bitPrefix r 0 ω} = Set.univ :=
+    Set.eq_univ_of_forall fun _ ↦ Subsingleton.elim _ _
+  filter_upwards [hF.ae_eq_setIntegral_bitPrefix (n := 0) (by simpa using hgm) hg] with ω hω
+  rw [hω, huniv, Measure.restrict_univ, pow_zero, one_smul]
+
 /-- The first `j.toNat` bits agree almost everywhere with a map that is measurable for the level
 `F j` of a Paley–Walsh filtration. -/
 theorem exists_measurable_ae_eq_bitPrefix (hF : IsPaleyWalshFiltration μ F r) (j : ℤ) :
@@ -892,13 +903,9 @@ variable {F : Filtration ℤ m} {f : ℤ → Ω → E}
 private theorem ae_eq_integral_of_nonpos [CompleteSpace E] (hF : IsPaleyWalshFiltration μ F r)
     (hf : Martingale f F μ) {j : ℤ} (hj : j ≤ 0) : f j =ᵐ[μ] fun _ ↦ ∫ ω, f 0 ω ∂μ := by
   have := hF.iIndepFun.isProbabilityMeasure
-  have hm : AEStronglyMeasurable[F (0 : ℕ)] (f j) μ :=
-    ((hf.stronglyAdapted j).mono (F.mono (by simpa using hj))).aestronglyMeasurable
-  filter_upwards [hF.ae_eq_setIntegral_bitPrefix hm (hf.integrable j)] with ω hω
-  -- The first `0` bits determine nothing: their only atom is the whole space.
-  rw [hω, show bitPrefix r 0 ⁻¹' {bitPrefix r 0 ω} = Set.univ from
-    Set.eq_univ_of_forall fun _ ↦ Subsingleton.elim _ _, hf.setIntegral_eq hj MeasurableSet.univ]
-  simp
+  refine (hF.ae_eq_integral ((hf.stronglyAdapted j).mono (F.mono hj)).aestronglyMeasurable
+    (hf.integrable j)).trans (.of_forall fun _ ↦ ?_)
+  simpa using hf.setIntegral_eq hj MeasurableSet.univ
 
 /-- The difference of a martingale for a Paley–Walsh filtration at time `n + 1` is a.e. the sign
 of the new bit times a function of the earlier bits. -/
