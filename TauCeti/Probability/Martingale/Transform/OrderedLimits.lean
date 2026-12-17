@@ -7,10 +7,11 @@ module
 
 public import TauCeti.Probability.Martingale.Transform.Boundedness
 import TauCeti.Probability.Martingale.Transform.OperatorField.IntervalSum
+import TauCeti.Probability.Martingale.Transform.OperatorField.LpExtension
 import TauCeti.Probability.Martingale.Transform.OperatorField.OrderedLimits
 
 /-!
-# Almost everywhere ordered limits of bounded martingale transforms
+# Ordered limits of bounded martingale transforms
 
 Fix a predictable operator field `z`, `v` on a filtration `ℱ` indexed by `ℤ` with σ-finite
 levels, and suppose that the maximal martingale transforms of finite tests satisfy the weak `L¹`
@@ -25,19 +26,23 @@ backward limit `c`. Then the truncations
 `z c + ∑_{a < k ≤ b} v k (f k - f (k - 1))`
 
 converge almost everywhere, as `a → -∞` and `b → +∞` independently, to an almost everywhere
-strongly measurable limit.
+strongly measurable limit. For `1 < p` the limit lies in `Lᵖ` and the truncations converge to it
+in `Lᵖ` as well.
 
 * `TauCeti.ae_exists_tendsto_sum_Ioc_of_eLorentzNorm_iSup_le`: the interval sums alone converge
   almost everywhere.
-* `TauCeti.exists_ae_tendsto_add_sum_Ioc_of_eLorentzNorm_iSup_le`: the truncations, including
+* `TauCeti.exists_tendsto_add_sum_Ioc_of_eLorentzNorm_iSup_le`: the truncations, including
   the transformed backward value, converge almost everywhere to an almost everywhere strongly
-  measurable function.
+  measurable function, which for `1 < p` is also their `Lᵖ` limit.
 
 The interval-sum results of `TauCeti.Probability.Martingale.Transform.OperatorField.IntervalSum`
 need weak bounds for the interval sums of finite tests at the exponent `p`, and for `p = 1` also
 at some exponent above `1`. On a test vanishing up to time `a` the interval sums are the transform
 truncations. At `p = 1` the hypothesis is the required bound; for `p > 1` the equivalence
 `TauCeti.transform_boundedness_finite_tests_iff` turns it into a strong, hence weak, maximal bound.
+The strong maximal bound also bounds the terminal transform in `Lᵖ`, so for `p > 1` the extension
+of the transform to `Lᵖ` (`TauCeti.memLp_and_tendsto_eLpNorm_add_sum_Ioc_sub_of_tendsto_ae`)
+identifies the almost everywhere limit with the `Lᵖ` limit.
 
 ## References
 
@@ -57,6 +62,27 @@ variable {Ω E Y : Type*} {m : MeasurableSpace Ω} {μ : Measure Ω}
   [NormedAddCommGroup Y] [NormedSpace ℝ Y]
   {ℱ : Filtration ℤ m} [SigmaFiniteFiltration μ ℱ]
   {z : Ω → E →L[ℝ] Y} {v : ℤ → Ω → E →L[ℝ] Y} {K : ℝ≥0}
+
+/-- A maximal weak `L¹` bound for the transforms of finite tests gives, for every `1 < p < ∞`, a
+strong maximal `Lᵖ` bound for them. -/
+private theorem exists_eLpNorm_iSup_martingaleTransform_le
+    (hz : ∀ x, StronglyMeasurable[⨅ j, ℱ j] fun ω ↦ z ω x)
+    (hv : ∀ j x, StronglyMeasurable[ℱ (j - 1)] fun ω ↦ v j ω x)
+    (hK : ∀ ⦃a b : ℤ⦄, a ≤ b → ∀ ⦃f : ℤ → Ω → E⦄, MartingaleOnCover f ℱ μ →
+      (∀ j ≤ a, f j = f a) → (∀ j, b ≤ j → f j = f b) → MemLp (f b) 1 μ →
+      eLorentzNorm (fun ω ↦ ⨆ j ≤ b, ‖martingaleTransform z v a f j ω‖ₑ) 1 ∞ μ ≤
+        K * eLpNorm (f b) 1 μ)
+    {p : ℝ≥0∞} (hp : 1 < p) (hp' : p ≠ ∞) :
+    ∃ L : ℝ≥0, ∀ ⦃a b : ℤ⦄, a ≤ b → ∀ ⦃f : ℤ → Ω → E⦄, MartingaleOnCover f ℱ μ →
+      (∀ j ≤ a, f j = f a) → (∀ j, b ≤ j → f j = f b) → MemLp (f b) p μ →
+      eLpNorm (fun ω ↦ ⨆ j ∈ Icc a b, ‖martingaleTransform z v a f j ω‖ₑ) p μ ≤
+        L * eLpNorm (f b) p μ := by
+  have hiff := transform_boundedness_finite_tests_iff (μ := μ) hz hv
+  dsimp only at hiff
+  obtain ⟨L, hL⟩ := hiff.1.1 (hiff.2.2.2 ⟨K, hK⟩) p.toReal
+    (by simpa using (ENNReal.toReal_lt_toReal ENNReal.one_ne_top hp').2 hp)
+  rw [ENNReal.ofReal_toReal hp'] at hL
+  exact ⟨L, hL⟩
 
 /-- A maximal weak `L¹` bound for the transforms of finite tests gives, for every `1 ≤ p < ∞`,
 a weak `Lᵖ` bound for the maximal interval sums of finite tests vanishing up to their starting
@@ -85,12 +111,7 @@ private theorem exists_eLorentzNorm_iSup_sum_Ioc_le
   · refine ⟨K, fun a b hab g hg hga hgb hgp ↦ ?_⟩
     rw [htrunc hga]
     exact hK hab hg (hconst hga) hgb hgp
-  -- For `p > 1` the finite-test equivalence gives a strong maximal `Lᵖ` bound.
-  have hiff := transform_boundedness_finite_tests_iff (μ := μ) hz hv
-  dsimp only at hiff
-  obtain ⟨L, hL⟩ := hiff.1.1 (hiff.2.2.2 ⟨K, hK⟩) p.toReal
-    (by simpa using (ENNReal.toReal_lt_toReal ENNReal.one_ne_top hp').2 hp1)
-  rw [ENNReal.ofReal_toReal hp'] at hL
+  obtain ⟨L, hL⟩ := exists_eLpNorm_iSup_martingaleTransform_le hz hv hK hp1 hp'
   refine ⟨L, fun a b hab g hg hga hgb hgp ↦ ?_⟩
   -- Before time `a` the truncations vanish, so the supremum runs over the window `[a, b]`.
   have hwindow : (fun ω ↦ ⨆ j ≤ b, ‖martingaleTransform z v a g j ω‖ₑ) =
@@ -130,14 +151,14 @@ theorem ae_exists_tendsto_sum_Ioc_of_eLorentzNorm_iSup_le [CompleteSpace Y]
   · obtain ⟨L, hL⟩ := exists_eLorentzNorm_iSup_sum_Ioc_le hz hv hK hp hp'
     exact ae_exists_tendsto_sum_Ioc_of_isRelativeCondExp hp1 hp' hL hu hfu
 
-/-- **Almost everywhere ordered limits of a bounded transform.** Suppose the maximal transforms
-of finite tests satisfy a weak `L¹` bound relative to the terminal `L¹` norm, uniformly over the
-windows, and the coefficients are predictable. Let `1 ≤ p < ∞` and let `f` be a family of relative
-conditional expectations of `u ∈ Lᵖ` with respect to the levels `ℱ j`, with almost everywhere
-backward limit `c`. Then the truncations `z c + ∑_{a < k ≤ b} v k (f k - f (k - 1))` converge
-almost everywhere, as `a → -∞` and `b → +∞` independently, to an almost everywhere strongly
-measurable function. -/
-theorem exists_ae_tendsto_add_sum_Ioc_of_eLorentzNorm_iSup_le [CompleteSpace Y]
+/-- **Ordered limits of a bounded transform.** Suppose the maximal transforms of finite tests
+satisfy a weak `L¹` bound relative to the terminal `L¹` norm, uniformly over the windows, and the
+coefficients are predictable. Let `1 ≤ p < ∞` and let `f` be a family of relative conditional
+expectations of `u ∈ Lᵖ` with respect to the levels `ℱ j`, with almost everywhere backward limit
+`c`. Then the truncations `z c + ∑_{a < k ≤ b} v k (f k - f (k - 1))` converge almost everywhere,
+as `a → -∞` and `b → +∞` independently, to an almost everywhere strongly measurable function `g`.
+If `1 < p`, then `g ∈ Lᵖ` and the truncations also converge to `g` in `Lᵖ`. -/
+theorem exists_tendsto_add_sum_Ioc_of_eLorentzNorm_iSup_le [CompleteSpace Y]
     (hz : ∀ x, StronglyMeasurable[⨅ j, ℱ j] fun ω ↦ z ω x)
     (hv : ∀ j x, StronglyMeasurable[ℱ (j - 1)] fun ω ↦ v j ω x)
     (hK : ∀ ⦃a b : ℤ⦄, a ≤ b → ∀ ⦃f : ℤ → Ω → E⦄, MartingaleOnCover f ℱ μ →
@@ -147,8 +168,10 @@ theorem exists_ae_tendsto_add_sum_Ioc_of_eLorentzNorm_iSup_le [CompleteSpace Y]
     {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞) {u : Ω → E} (hu : MemLp u p μ) {f : ℤ → Ω → E}
     (hfu : ∀ j, IsRelativeCondExp (ℱ.le j) μ u (f j)) {c : Ω → E}
     (hc : ∀ᵐ ω ∂μ, Tendsto (f · ω) atBot (𝓝 (c ω))) :
-    ∃ g : Ω → Y, AEStronglyMeasurable g μ ∧ ∀ᵐ ω ∂μ, Tendsto (fun t : ℤ × ℤ ↦
-      z ω (c ω) + ∑ k ∈ Ioc t.1 t.2, v k ω (f k ω - f (k - 1) ω)) (atBot ×ˢ atTop) (𝓝 (g ω)) := by
+    ∃ g : Ω → Y, AEStronglyMeasurable g μ ∧ (∀ᵐ ω ∂μ, Tendsto (fun t : ℤ × ℤ ↦
+      z ω (c ω) + ∑ k ∈ Ioc t.1 t.2, v k ω (f k ω - f (k - 1) ω)) (atBot ×ˢ atTop) (𝓝 (g ω))) ∧
+      (1 < p → MemLp g p μ ∧ Tendsto (fun t : ℤ × ℤ ↦ eLpNorm (fun ω ↦ z ω (c ω) +
+        ∑ k ∈ Ioc t.1 t.2, v k ω (f k ω - f (k - 1) ω) - g ω) p μ) (atBot ×ˢ atTop) (𝓝 0)) := by
   have hf (j : ℤ) : AEStronglyMeasurable (f j) μ := (hfu j).aestronglyMeasurable.mono (ℱ.le j)
   have hzm (x : E) : AEStronglyMeasurable (fun ω ↦ z ω x) μ :=
     ((hz x).mono ((iInf_le _ 0).trans (ℱ.le 0))).aestronglyMeasurable
@@ -162,6 +185,18 @@ theorem exists_ae_tendsto_add_sum_Ioc_of_eLorentzNorm_iSup_le [CompleteSpace Y]
   obtain ⟨g, hg⟩ := Filter.skolem.1 hconv
   -- The ordered limit is the terminal value of a transformed path, hence measurable.
   obtain ⟨_, hpath⟩ := (exists_isTransformPath_iff_tendsto_sum_Ioc hf hzm hvm hc).2 hg
-  exact ⟨g, hpath.aestronglyMeasurable_terminal, hg⟩
+  refine ⟨g, hpath.aestronglyMeasurable_terminal, hg, fun hp1 ↦ ?_⟩
+  -- For `p > 1` the strong maximal bound controls the terminal transform, so the `Lᵖ` extension
+  -- applies and identifies its `Lᵖ` limit with the almost everywhere limit `g`.
+  obtain ⟨L, hL⟩ := exists_eLpNorm_iSup_martingaleTransform_le hz hv hK hp1 hp'
+  refine memLp_and_tendsto_eLpNorm_add_sum_Ioc_sub_of_tendsto_ae (K := L) hp1 hp'
+    (fun a b hab F hF ha hb hFp ↦ ?_) hu hfu hc hg
+  have hm : AEStronglyMeasurable (martingaleTransform z v a F b) μ :=
+    ((stronglyMeasurable_martingaleTransform (fun j _ ↦ hF.stronglyAdapted j) hab
+      (fun x ↦ (hz x).mono (iInf_le _ a)) fun j _ x ↦ (hv j x).mono (ℱ.mono (by omega))).mono
+        (ℱ.le b)).aestronglyMeasurable
+  refine (eLpNorm_mono_eNorm hm fun ω ↦ ?_).trans (hL hab hF ha hb hFp)
+  rw [eNorm_eq_self]
+  exact le_iSup₂_of_le b (right_mem_Icc.2 hab) le_rfl
 
 end TauCeti
