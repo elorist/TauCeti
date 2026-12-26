@@ -10,7 +10,6 @@ import Mathlib.Algebra.Order.Archimedean.Basic
 import Mathlib.LinearAlgebra.SesquilinearForm.Basic
 import TauCeti.Algebra.Algebra.Basic
 import TauCeti.Algebra.Algebra.NatCast
-import TauCeti.Analysis.Convex.Sequence.LogConvex
 
 /-!
 # Pure states are characters, and the representation theorem
@@ -94,15 +93,29 @@ theorem apply_sq_mul_pow_mul_le (hQ : IsQuadraticModule Q) (hφ : ∀ q ∈ Q, 0
     simp only [a]
     rwa [← pow_add, ← pow_add, ← pow_add, show m + (m + 2) = 2 * (m + 1) by ring,
       ← two_mul, show m + 2 + (m + 2) = 2 * (m + 2) by ring] at this
-  cases m with
-  | zero => simp
-  | succ m =>
-    have h := pow_le_mul_pow_mul_pow_of_sq_le_mul (a := a) (c := 1) (k := m + 1)
-      zero_le_one (ha 0) (ha _) (fun j hj _ ↦ by
-        cases j with
-        | zero => exact (lt_irrefl _ hj).elim
-        | succ j => simpa only [one_mul, Nat.succ_sub_one] using hconv j) (Nat.succ_pos m)
-    simpa [a, pow_succ (φ q), mul_right_comm] using mul_le_mul_of_nonneg_right h (ha 0)
+  -- The ratios `a (m + 1) / a m` increase: `a₁ * aₘ ≤ a₀ * aₘ₊₁`.
+  have hrat (m : ℕ) : a 1 * a m ≤ a 0 * a (m + 1) := by
+    induction m with
+    | zero => rw [zero_add, mul_comm]
+    | succ m ih =>
+      rcases (ha m).eq_or_lt with h0 | hpos
+      · have : a (m + 1) = 0 := by nlinarith [hconv m, ha (m + 2)]
+        rw [this, mul_zero]
+        exact mul_nonneg (ha 0) (ha _)
+      · refine le_of_mul_le_mul_left ?_ hpos
+        nlinarith [mul_le_mul_of_nonneg_left ih (ha (m + 1)),
+          mul_le_mul_of_nonneg_left (hconv m) (ha 0)]
+  have key (m : ℕ) : a 1 ^ m * a 0 ≤ a 0 ^ m * a m := by
+    induction m with
+    | zero => simp
+    | succ m ih =>
+      calc a 1 ^ (m + 1) * a 0 = a 1 * (a 1 ^ m * a 0) := by ring
+        _ ≤ a 1 * (a 0 ^ m * a m) := mul_le_mul_of_nonneg_left ih (ha 1)
+        _ = a 0 ^ m * (a 1 * a m) := by ring
+        _ ≤ a 0 ^ m * (a 0 * a (m + 1)) :=
+          mul_le_mul_of_nonneg_left (hrat m) (pow_nonneg (ha 0) m)
+        _ = a 0 ^ (m + 1) * a (m + 1) := by ring
+  simpa [a] using key m
 
 /-- **Growth of the moments of a localizing functional.** If `φ` is nonnegative on a quadratic
 module `Q`, `s - q ∈ Q` with `0 ≤ s` and `r - c ^ 2 ∈ Q`, then
