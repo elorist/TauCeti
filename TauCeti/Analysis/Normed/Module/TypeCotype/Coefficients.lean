@@ -33,8 +33,11 @@ by the cotype of the Bochner space `L^q(E)`. Pisier's domination theorem on `ι`
 probability
 `ρ` on the index set with
 `H_q((aᵢ xᵢ)ᵢ) ≤ q ^ (1 / q) C H_q(x) ∫₀^∞ ρ {i | |aᵢ| > t} ^ (1 / q) dt`
-(`TauCeti.TypeCotype.exists_isProbabilityMeasure_lawNorm_smul_le`). Since `ρ` does not depend on
-`a`, substituting values `aᵢ = fᵢ(w)` of a.e. strongly measurable scalar functions on an
+(`TauCeti.TypeCotype.exists_isProbabilityMeasure_lawNorm_smul_le`). The same bound holds for the
+random norm `H_s` at any moment `1 ≤ s ≤ ∞`, with `q` still the exponent of the tail integral,
+when `C` is instead a cotype `q` constant of `L^s(E)`
+(`TauCeti.TypeCotype.exists_isProbabilityMeasure_lawNorm_smul_le_of_cot_Lp_le`). Since `ρ` does
+not depend on `a`, substituting values `aᵢ = fᵢ(w)` of a.e. strongly measurable scalar functions on an
 arbitrary measure space `(Ω, μ)` bounds the moment of the random sum with function coefficients:
 
 * `TauCeti.TypeCotype.eLpNorm_lawNorm_smul_le_mul_setLIntegral_iSup`: the `L^q` norm of
@@ -101,12 +104,17 @@ private theorem eNorm_le_lawNorm [TopologicalSpace ι]
   rw [hT, mul_comm]
   exact lawNorm_smul_le_of_forall_norm_le hsymm hs (M := ‖g‖₊) (fun i ↦ g.norm_coe_le_norm i) x
 
-/-- **Pisier domination with a separate random moment.** The moment `s` of the random
-sum can differ from the exponent `q` of the tail integral when the Bochner space of
-the product law has cotype `q`. This allows one to improve the cotype exponent used for
-domination without changing the random norm being estimated. -/
-theorem exists_isProbabilityMeasure_lawNorm_smul_le_of_cot_Lp [Nonempty ι] [MeasurableSpace ι]
-    [MeasurableSingletonClass ι] [Fact (1 ≤ s)] (hsymm : SymmetricLaw 𝕜 id ν)
+/-- **Pisier domination with a separate random moment.** Let the coefficient law `ν` be invariant
+under all scalars of modulus one and supported in the closed unit ball, let `1 ≤ s ≤ ∞` and
+`1 ≤ q < ∞`, and let the Bochner space `L^s(E)` of the product law have cotype `q` with constant
+`C` for `ν`. Then for every tuple `x` on a nonempty finite index set, some probability measure `ρ`
+on that index set dominates all coefficient changes:
+`H_s((aᵢ xᵢ)ᵢ) ≤ q ^ (1 / q) C H_s(x) ∫₀^∞ ρ {i | |aᵢ| > t} ^ (1 / q) dt` for every `a`.
+
+Since `s` can differ from `q`, one can improve the cotype exponent used for domination without
+changing the random norm being estimated. -/
+theorem exists_isProbabilityMeasure_lawNorm_smul_le_of_cot_Lp_le [Nonempty ι]
+    [MeasurableSpace ι] [MeasurableSingletonClass ι] [Fact (1 ≤ s)] (hsymm : SymmetricLaw 𝕜 id ν)
     (hν : ∀ᵐ z ∂ν, ‖z‖ ≤ 1) (hq : 1 ≤ q)
     (hC : cot (Lp E s (Measure.pi fun _ : ι ↦ ν)) ν (.ofReal q) (.ofReal q) ≤ C)
     (x : ι → E) :
@@ -142,7 +150,7 @@ theorem exists_isProbabilityMeasure_lawNorm_smul_le [Nonempty ι] [MeasurableSpa
   have hCLp := hmem.cot_Lp_le (E := E) (μ := Measure.pi fun _ : ι ↦ ν) (q := .ofReal q)
     ENNReal.ofReal_ne_top le_rfl
   rw [max_self] at hCLp
-  exact exists_isProbabilityMeasure_lawNorm_smul_le_of_cot_Lp hsymm hν hq (hCLp.trans hC) x
+  exact exists_isProbabilityMeasure_lawNorm_smul_le_of_cot_Lp_le hsymm hν hq (hCLp.trans hC) x
 
 section FunctionCoefficients
 

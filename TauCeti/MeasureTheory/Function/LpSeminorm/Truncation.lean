@@ -9,6 +9,7 @@ public import Mathlib.MeasureTheory.Function.L2Space
 public import TauCeti.Data.Real.Truncation
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.Lebesgue.DominatedConvergence
+import TauCeti.Analysis.SpecialFunctions.Pow.NNReal
 
 /-!
 # Truncated moments and norm cutoffs
@@ -134,9 +135,7 @@ theorem rpow_mul_eLpNorm_indicator_norm_gt_le {E : Type*} [SeminormedAddGroup E]
       gcongr
       rw [← ofReal_norm]
       exact ENNReal.ofReal_le_ofReal (le_of_not_ge hx)
-    _ = _ := by
-      simpa using (ENNReal.rpow_add_of_nonneg (x := ‖f x‖ₑ) _ _
-        (sub_nonneg.mpr hb) zero_le_one).symm
+    _ = _ := by rw [mul_comm, ← ENNReal.rpow_eq_mul_rpow_sub_one _ hb]
 
 /-- The integrals of the norm cutoffs of an integrable function converge to its integral
 as the cutoff radius tends to infinity. -/

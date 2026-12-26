@@ -9,6 +9,8 @@ public import TauCeti.Analysis.Normed.Module.TypeCotype.LargerCotype
 import Mathlib.Analysis.Complex.ExponentialBounds
 import TauCeti.Analysis.Normed.Module.TypeCotype.Bochner
 import TauCeti.Analysis.Normed.Module.TypeCotype.Coefficients
+import TauCeti.Analysis.SpecialFunctions.Log.Bounds
+import TauCeti.Analysis.SpecialFunctions.Pow.NNReal
 import TauCeti.MeasureTheory.Function.Lp.CountableFamily
 import TauCeti.MeasureTheory.Function.LpSeminorm.Truncation
 import TauCeti.Probability.RandomSums.UnitRandomization
@@ -96,8 +98,7 @@ private theorem comparison_cost_le (hq : 1 ≤ q) :
     refine le_trans ?_ (Real.exp_one_lt_three.le.trans (by norm_num))
     rw [Real.rpow_def_of_pos (by positivity), Real.exp_le_exp, ← div_eq_mul_inv,
       div_le_iff₀ (by positivity), Real.log_mul (by norm_num) (by positivity)]
-    linarith [Real.log_le_sub_one_of_pos (by positivity : 0 < 3 * q),
-      Real.log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 2)]
+    linarith [Real.log_le_sub_one_of_pos (by positivity : 0 < 3 * q), Real.log_two_le_one]
   rw [mul_assoc 2, one_div, ← Real.mul_rpow (by norm_num) (by positivity)]
   exact (mul_le_mul_of_nonneg_left hL (by positivity)).trans (by nlinarith)
 
@@ -123,7 +124,7 @@ private theorem exists_measure_four_mul [Nonempty ι] [MeasurableSpace ι]
     simpa only [B, ENNReal.coe_mul, ENNReal.coe_ofNat,
       ENNReal.coe_rpow_of_nonneg _ (by positivity : 0 ≤ (3 * q)⁻¹)] using
         cot_three_mul_le hν hu hq hM hc
-  obtain ⟨ρ, hρ, ha⟩ := exists_isProbabilityMeasure_lawNorm_smul_le_of_cot_Lp
+  obtain ⟨ρ, hρ, ha⟩ := exists_isProbabilityMeasure_lawNorm_smul_le_of_cot_Lp_le
     hu.symmetricLaw (hu.ae_norm_eq_one.mono fun _ hz ↦ hz.le) (by linarith) hB x
   refine ⟨ρ, hρ, fun a ↦ (ha a).trans ?_⟩
   have hL := setLIntegral_measure_rpow_le_lorentzEmbeddingConstant_mul_eLpNorm
@@ -171,8 +172,7 @@ private theorem lawNorm_smul_le_six_mul (hu : IsUnitLaw u) (hq : 1 ≤ q)
       exact zero_le
     have hd : (D : ℝ≥0∞) ≤ 3 ^ b := by
       have hd' : (D : ℝ) ≤ 3 ^ b := Real.le_rpow_of_log_le (by norm_num)
-        (le_mul_of_one_le_right (zero_le_one.trans hD)
-          ((Real.le_log_iff_exp_le (by norm_num)).2 Real.exp_one_lt_three.le))
+        (le_mul_of_one_le_right (zero_le_one.trans hD) (Real.one_lt_log_of_three_le le_rfl).le)
       simpa [← ENNReal.ofReal_rpow_of_pos (by norm_num : (0 : ℝ) < 3)] using
         ENNReal.ofReal_le_ofReal hd'
     have hb := sub_nonneg.mpr hD
@@ -180,7 +180,7 @@ private theorem lawNorm_smul_le_six_mul (hu : IsUnitLaw u) (hq : 1 ≤ q)
       (p := b - 1)).ne' (ENNReal.rpow_ne_top_of_nonneg hb hH)).mp
     rw [ENNReal.mul_rpow_of_nonneg _ _ hb] at hsmall
     have he (z : ℝ≥0∞) : z ^ (b - 1) * z = z ^ b := by
-      simpa using (ENNReal.rpow_add_of_nonneg (x := z) _ _ hb zero_le_one).symm
+      rw [mul_comm, ← ENNReal.rpow_eq_mul_rpow_sub_one _ hD]
     rw [mul_left_comm _ 3 H, he]
     refine (mul_le_mul' le_rfl (mul_le_mul' hd le_rfl)).trans ?_
     rw [← he 3]
@@ -204,9 +204,7 @@ private theorem one_le_log_of_cot_le [Nontrivial E] (hq : 1 ≤ q)
   have hc : (1 : ℝ≥0∞) ≤ M * (C : ℝ≥0∞) :=
     (ENNReal.inv_le_iff_le_mul (by simp) (by simp)).mp hi
   have hcm : (1 : ℝ) ≤ M * (C : ℝ) := by exact_mod_cast hc
-  have h32 : 32 ≤ 32 * (C : ℝ) * M := by nlinarith
-  exact (Real.le_log_iff_exp_le (by linarith)).2
-    (Real.exp_one_lt_three.le.trans ((by norm_num : (3 : ℝ) ≤ 32).trans h32))
+  exact (Real.one_lt_log_of_three_le (by nlinarith)).le
 
 /-- **Weighted logarithmic domination.** Suppose `ν` is symmetric, `M` bounds its
 `9q/2`-moment norm and `C` bounds its cotype constant at `q ≥ 1`. For each tuple `x` one
