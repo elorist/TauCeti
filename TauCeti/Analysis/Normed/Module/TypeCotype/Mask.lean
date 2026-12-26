@@ -47,6 +47,11 @@ upper bound passes through independent entries and uses the contraction principl
 four estimates hold at every moment, including infinity, except that the upper bound needs
 `1 ≤ s`. Zero padding reduces rectangular arrays to square ones.
 
+The triangular constant also controls every threshold multiplier on a rectangular array, which
+keeps the entries `(i, j)` with `c j ≤ r i` for arbitrary labels of the rows and columns in a
+linear order (`TauCeti.TypeCotype.doubleNorm_ite_le_maskConst_lower_mul`): sorting rows and
+columns together by their labels makes the kept entries lower triangular.
+
 For every coefficient law the mask constants are stable under embeddings, and for a σ-finite
 law under passage to Bochner spaces:
 
@@ -220,6 +225,55 @@ theorem doubleNorm_smul_le_maskConst_full_mul_enorm [ν.IsNegInvariant]
     dsimp [b, y, Function.extend]
     split <;> simp [smul_smul, mul_comm, hc0]
   simpa only [heq, y, doubleNorm_extend_zero, hscale, mul_assoc] using h
+
+/-- Finitely many rows with labels `r i` and columns with labels `c j` in a linear order embed
+into a common `Fin M` in which column `j` weakly precedes row `i` exactly when `c j ≤ r i`. -/
+private theorem exists_embedding_le_iff {ι κ α : Type*} [Finite ι] [Finite κ] [LinearOrder α]
+    (r : ι → α) (c : κ → α) :
+    ∃ (M : ℕ) (e₁ : ι ↪ Fin M) (e₂ : κ ↪ Fin M), ∀ i j, e₂ j ≤ e₁ i ↔ c j ≤ r i := by
+  classical
+  have := Fintype.ofFinite ι
+  have := Fintype.ofFinite κ
+  -- Sort columns and rows together by their labels, with columns first among equal labels.
+  let key : κ ⊕ ι → α ×ₗ Fin (Fintype.card κ + Fintype.card ι) := fun z ↦
+    toLex (Sum.elim c r z, finSumFinEquiv (z.map (Fintype.equivFin κ) (Fintype.equivFin ι)))
+  have hkey : Function.Injective key := fun z w h ↦
+    ((Fintype.equivFin κ).injective.sumMap (Fintype.equivFin ι).injective)
+      (finSumFinEquiv.injective (congrArg (fun t ↦ (ofLex t).2) h))
+  let := LinearOrder.lift' key hkey
+  let e := Fintype.orderIsoFinOfCardEq (κ ⊕ ι) rfl
+  refine ⟨_, .trans .inr e.symm.toEmbedding, .trans .inl e.symm.toEmbedding, fun i j ↦ ?_⟩
+  have hle : key (.inl j) ≤ key (.inr i) ↔ c j ≤ r i := by
+    have hlt : (Fintype.equivFin κ j).castAdd (Fintype.card ι) ≤
+        (Fintype.equivFin ι i).natAdd (Fintype.card κ) :=
+      Fin.le_def.2 ((Fintype.equivFin κ j).is_lt.le.trans (Nat.le_add_right _ _))
+    simp only [key, Prod.Lex.toLex_le_toLex, Sum.elim_inl, Sum.elim_inr, Sum.map_inl,
+      Sum.map_inr, finSumFinEquiv_apply_left, finSumFinEquiv_apply_right, hlt, and_true,
+      ← le_iff_lt_or_eq]
+  exact e.symm.le_iff_le.trans hle
+
+/-- **Threshold multipliers.** For a sign-symmetric unimodular probability law, restricting a
+rectangular array to the entries `(i, j)` with `c j ≤ r i`, for arbitrary labels of the rows and
+columns in a linear order, costs at most the triangular truncation constant. The labels need not
+be monotone or distinct. This holds at every moment, including infinity. -/
+theorem doubleNorm_ite_le_maskConst_lower_mul {ι κ α : Type*} [Fintype ι] [Fintype κ]
+    [LinearOrder α] [ν.IsNegInvariant] (hν : ∀ᵐ z ∂ν, ‖z‖ = 1) (r : ι → α) (c : κ → α)
+    (x : ι × κ → E) :
+    doubleNorm ν s (fun ij ↦ if c ij.2 ≤ r ij.1 then x ij else 0) ≤
+      maskConst E .lower ν s * doubleNorm ν s x := by
+  obtain ⟨M, e₁, e₂, he⟩ := exists_embedding_le_iff r c
+  let a : Fin M × Fin M → 𝕜 := fun ij ↦ if ij.2 ≤ ij.1 then 1 else 0
+  have h := doubleNorm_smul_le_maskConst_mul (s := s) hν (Function.extend (Prod.map e₁ e₂) x 0)
+    (M := .lower) (a := a) fun _ ↦ rfl
+  have heq : a • Function.extend (Prod.map e₁ e₂) x 0 =
+      Function.extend (Prod.map e₁ e₂) (fun ij ↦ if c ij.2 ≤ r ij.1 then x ij else 0) 0 := by
+    have hinj := e₁.injective.prodMap e₂.injective
+    ext ij
+    by_cases hij : ∃ kl, Prod.map e₁ e₂ kl = ij
+    · obtain ⟨kl, rfl⟩ := hij
+      simp [a, hinj.extend_apply, he]
+    · simp [Function.extend_apply' _ _ _ hij]
+  simpa only [heq, doubleNorm_extend_zero] using h
 
 /-- For a sign-symmetric unimodular probability law, a constant bounds the mask constant exactly
 when it passes every finite test with multipliers of the class. -/
