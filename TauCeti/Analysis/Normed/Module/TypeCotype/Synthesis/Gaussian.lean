@@ -11,11 +11,12 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 import Mathlib.MeasureTheory.Function.SimpleFuncDenseLp
 import Mathlib.MeasureTheory.SpecificCodomains.WithLp
 import TauCeti.Analysis.Normed.Module.TypeCotype.Synthesis.Matrix
-import TauCeti.Basic.ENNReal.Approximation
 import TauCeti.Data.ENNReal.Mul
 import TauCeti.MeasureTheory.Function.Lp.Synthesis
 import TauCeti.MeasureTheory.Function.Lp.Norm
 import TauCeti.Probability.RandomSums.Norm.Sign
+import TauCeti.Topology.Instances.ENNReal
+import TauCeti.Topology.Instances.ENNReal.Approximation
 
 /-!
 # Gaussian bounds for scalar synthesis in L²
@@ -137,10 +138,11 @@ theorem eLpNorm_sum_smul_le_cot_mul_lawNorm (hg : IsStandardGaussianLaw g)
     (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).2 ((hcol i).trans_lt ENNReal.coe_lt_top)
   set G := lawNorm g 2 x
   have hG : G ≠ ∞ := (hg.memLp_id (by simp)).lawNorm_ne_top x
-  refine ENNReal.le_of_forall_pos_le_add_mul
-    (K := C * G + ENNReal.ofReal ‖WithLp.toLp 2 x‖) (by finiteness) fun δ hδ ↦ ?_
+  refine ENNReal.le_of_forall_pos_le_add_ofReal_mul
+    (C := C * G + ENNReal.ofReal ‖WithLp.toLp 2 x‖) (by finiteness) fun ε hε ↦ ?_
   obtain ⟨H, hFH, hH⟩ :=
-    hF.exists_simpleFunc_eLpNorm_sub_lt (by simp) (ENNReal.coe_ne_zero.2 hδ.ne')
+    hF.exists_simpleFunc_eLpNorm_sub_lt (by simp) (ENNReal.ofReal_pos.2 hε).ne'
+  rw [← ENNReal.ofNNReal_toNNReal] at hFH ⊢
   exact (upper_approx hg F x hC.le h H hH hFH.le).trans_eq (by ring)
 
 /-- A lower scalar synthesis bound gives the reverse vector bound
