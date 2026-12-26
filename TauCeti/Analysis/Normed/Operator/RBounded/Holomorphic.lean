@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Calculus.DiffContOnCl
 public import TauCeti.Analysis.Normed.Operator.RBounded.Basic
 import Mathlib.Analysis.Complex.AbsMax
+import Mathlib.Analysis.Normed.Module.Completion
 import TauCeti.Analysis.Normed.Field.Inversion
 import TauCeti.Analysis.Normed.Operator.RBounded.Algebra
 import TauCeti.Analysis.Normed.Operator.RBounded.BoundedWeight
@@ -30,12 +31,11 @@ sets, for every field-symmetric probability law `ν` on `ℂ`, such as the law o
   instance, when every orbit `z ↦ F z x` is holomorphic on `D` and continuous on its closure.
 * `TauCeti.RBounded.familyBound_image_closedBall_le`: **Cauchy estimate.** If every orbit
   `z ↦ F z x` is holomorphic on the open disc of radius `R` about `c` and continuous on its
-  closure, and `Y` is complete, then for `r < R` the range of `F` over the closed disc of radius `r`
-  has equal-moment family bound at most `R / (R - r)` times the supremum of `‖F‖` on the circle of
-  radius `R`, at every moment `1 ≤ p ≤ ∞`.
+  closure, then for `r < R` the range of `F` over the closed disc of radius `r` has equal-moment
+  family bound at most `R / (R - r)` times the supremum of `‖F‖` on the circle of radius `R`, at
+  every moment `1 ≤ p ≤ ∞`. Completeness of `Y` is not needed.
 * `TauCeti.RBounded.familyBound_image_lt_top_of_isCompact`: consequently, if `F` is holomorphic on
-  an open set and `Y` is complete, its range over every compact subset has finite equal-moment
-  family bound.
+  an open set, its range over every compact subset has finite equal-moment family bound.
 
 For the maximum principle, the maximum modulus principle bounds each scalar pairing on the
 closure by its supremum on the frontier, and this scalar test bounds the family bound
@@ -43,8 +43,10 @@ closure by its supremum on the frontier, and this scalar test bounds the family 
 integral formula writes each `F w` with `w` in the smaller disc as an integral mean of the values
 of `F` on the circle against weights of modulus at most one, and the bound for integral means
 against bounded weights applies
-(`TauCeti.RBounded.familyBound_le_lintegral_eNorm_of_forall_eq_integral_smul`). Finitely many
-discs cover a compact set, and family bounds are subadditive under unions.
+(`TauCeti.RBounded.familyBound_le_lintegral_eNorm_of_forall_eq_integral_smul`). The integrals are
+taken in the completion of `Y`, which changes neither side of the estimate
+(`LinearIsometry.familyBound_image_postcomp`). Finitely many discs cover a compact set, and family
+bounds are subadditive under unions.
 
 ## References
 
@@ -89,13 +91,10 @@ theorem familyBound_image_closure_eq_frontier {E : Type*} [NormedAddCommGroup E]
   rw [← ofReal_norm]
   exact ENNReal.ofReal_le_of_le_toReal hle
 
-/-- **Cauchy estimate for family bounds.** Let `Y` be complete and let every orbit `z ↦ F z x`
-be holomorphic on the open disc `ball c R` and continuous on its closure. Then for `r < R` and
-every field-symmetric probability law, the range of `F` over `closedBall c r` has family bound at
-most `R / (R - r)` times the supremum of `‖F‖` on `sphere c R`, at every equal moment
-`1 ≤ p ≤ ∞`. -/
-theorem familyBound_image_closedBall_le [CompleteSpace Y] (hν : SymmetricLaw ℂ id ν) (hp : 1 ≤ p)
-    {F : ℂ → X →L[ℂ] Y} {c : ℂ} {r R : ℝ} (hrR : r < R)
+/-- The Cauchy estimate `familyBound_image_closedBall_le` for complete `Y`, where the Cauchy
+integral formula holds. -/
+private theorem familyBound_image_closedBall_le_of_completeSpace [CompleteSpace Y]
+    (hν : SymmetricLaw ℂ id ν) (hp : 1 ≤ p) {F : ℂ → X →L[ℂ] Y} {c : ℂ} {r R : ℝ} (hrR : r < R)
     (hF : ∀ x, DiffContOnCl ℂ (fun z ↦ F z x) (ball c R)) :
     familyBound ν p p (F '' closedBall c r) ≤
       ENNReal.ofReal (R / (R - r)) * ⨆ z ∈ sphere c R, ‖F z‖ₑ := by
@@ -144,10 +143,28 @@ theorem familyBound_image_closedBall_le [CompleteSpace Y] (hν : SymmetricLaw �
     exact mul_le_mul_right (le_iSup₂ (f := fun z _ ↦ ‖F z‖ₑ) _
       (mem_sphere_iff_norm.2 (hdist t))) _
 
-/-- **Holomorphic ranges over compact sets.** Let `Y` be complete and let `F : ℂ → X →L[ℂ] Y` be
-holomorphic on an open set `D`. Then for every field-symmetric probability law and every equal
-moment `1 ≤ p ≤ ∞`, the range of `F` over each compact subset of `D` has finite family bound. -/
-theorem familyBound_image_lt_top_of_isCompact [CompleteSpace Y] (hν : SymmetricLaw ℂ id ν)
+/-- **Cauchy estimate for family bounds.** Let every orbit `z ↦ F z x` be holomorphic on the open
+disc `ball c R` and continuous on its closure. Then for `r < R` and every field-symmetric
+probability law, the range of `F` over `closedBall c r` has family bound at most `R / (R - r)`
+times the supremum of `‖F‖` on `sphere c R`, at every equal moment `1 ≤ p ≤ ∞`. Completeness of
+`Y` is not needed. -/
+theorem familyBound_image_closedBall_le (hν : SymmetricLaw ℂ id ν) (hp : 1 ≤ p)
+    {F : ℂ → X →L[ℂ] Y} {c : ℂ} {r R : ℝ} (hrR : r < R)
+    (hF : ∀ x, DiffContOnCl ℂ (fun z ↦ F z x) (ball c R)) :
+    familyBound ν p p (F '' closedBall c r) ≤
+      ENNReal.ofReal (R / (R - r)) * ⨆ z ∈ sphere c R, ‖F z‖ₑ := by
+  -- Pass to the completion of `Y`, which preserves family bounds and operator norms.
+  let J : Y →ₗᵢ[ℂ] UniformSpace.Completion Y := UniformSpace.Completion.toComplₗᵢ
+  have h := familyBound_image_closedBall_le_of_completeSpace (F := fun z ↦ J.postcomp (F z))
+    hν hp hrR fun x ↦ J.toContinuousLinearMap.differentiable.comp_diffContOnCl (hF x)
+  simpa only [← image_image J.postcomp F, J.familyBound_image_postcomp,
+    LinearIsometry.eNorm_map] using h
+
+/-- **Holomorphic ranges over compact sets.** Let `F : ℂ → X →L[ℂ] Y` be holomorphic on an open
+set `D`. Then for every field-symmetric probability law and every equal moment `1 ≤ p ≤ ∞`, the
+range of `F` over each compact subset of `D` has finite family bound. Completeness of `Y` is not
+needed. -/
+theorem familyBound_image_lt_top_of_isCompact (hν : SymmetricLaw ℂ id ν)
     (hp : 1 ≤ p) {D K : Set ℂ} (hD : IsOpen D) (hK : IsCompact K) (hKD : K ⊆ D)
     {F : ℂ → X →L[ℂ] Y} (hF : DifferentiableOn ℂ F D) :
     familyBound ν p p (F '' K) < ∞ := by
