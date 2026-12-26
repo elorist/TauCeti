@@ -176,6 +176,42 @@ theorem maskConst_le_maskConst_full : maskConst E M ν s ≤ maskConst E .full �
   exact iSup_le fun k ↦ iSup_le fun x ↦ iSup_le fun a ↦ iSup_le fun ha ↦
     div_le_maskConst x ha.full
 
+/-- Two-sided comparisons of double random norms along a linear map transport either mask
+constant with the product of the comparison multipliers. The coefficient laws and moments may
+differ. The multiplier `A` may be infinite, but `B` must be finite to control the double norm of
+the image whenever the original double norm is finite. -/
+theorem _root_.LinearMap.maskConst_le_mul_of_doubleNorm_le
+    {F : Type*} [SeminormedAddCommGroup F] [NormedSpace 𝕜 F]
+    {μ : Measure 𝕜} {p q A B : ℝ≥0∞} (f : E →ₗ[𝕜] F) (hB : B ≠ ∞)
+    (hpq : ∀ (n : ℕ) (x : Fin n × Fin n → E),
+      doubleNorm μ q x ≤ A * doubleNorm ν p (fun ij ↦ f (x ij)))
+    (hqp : ∀ (n : ℕ) (x : Fin n × Fin n → E),
+      doubleNorm ν p (fun ij ↦ f (x ij)) ≤ B * doubleNorm μ q x) :
+    maskConst E M μ q ≤ A * B * maskConst F M ν p := by
+  rw [maskConst_def]
+  refine iSup_le fun n ↦ iSup_le fun x ↦ iSup_le fun a ↦ iSup_le fun ha ↦ ?_
+  rcases eq_or_ne B 0 with rfl | hB₀
+  · have hp : doubleNorm ν p (fun ij ↦ f ((a • x) ij)) = 0 := by simpa using hqp n (a • x)
+    have hq := hpq n (a • x)
+    rw [hp, mul_zero] at hq
+    simp [le_antisymm hq zero_le]
+  let y := fun ij ↦ f (x ij)
+  have hmap : (fun ij ↦ f ((a • x) ij)) = a • y := by
+    funext ij
+    simp only [y, Pi.smul_apply', map_smul]
+  have h := hpq n (a • x)
+  rw [hmap] at h
+  calc doubleNorm μ q (a • x) / doubleNorm μ q x
+      ≤ A * doubleNorm ν p (a • y) / doubleNorm μ q x := ENNReal.div_le_div_right h _
+    _ = A * B * (doubleNorm ν p (a • y) / (B * doubleNorm μ q x)) := by
+        rw [mul_div_assoc, ← ENNReal.mul_div_mul_left _ _ hB₀ hB, mul_div_assoc, mul_assoc]
+    _ ≤ A * B * (doubleNorm ν p (a • y) / doubleNorm ν p y) := by
+        gcongr
+        exact hqp n x
+    _ ≤ A * B * maskConst F M ν p := by
+        gcongr
+        exact div_le_maskConst y ha
+
 end NormedField
 
 section UnitLaw
@@ -344,42 +380,18 @@ loss at most the distortion `D`, at every moment, including infinity. -/
 theorem maskConst_le_of_distortion (f : E →ₗ[𝕜] F) {b D : ℝ≥0}
     (hb : 0 < b) (hlo : ∀ v, b * ‖v‖ ≤ ‖f v‖) (hhi : ∀ v, ‖f v‖ ≤ (D * b : ℝ≥0) * ‖v‖) :
     maskConst E M ν s ≤ D * maskConst F M ν s := by
-  rw [maskConst_def]
-  refine iSup_le fun k ↦ iSup_le fun x ↦ iSup_le fun a ↦ iSup_le fun ha ↦ ?_
-  rcases eq_or_ne D 0 with rfl | hD
-  · -- With zero distortion the space `E` is trivial.
-    have h0 (v : E) : v = 0 := norm_le_zero_iff.1 <| le_of_mul_le_mul_left
-      ((hlo v).trans ((hhi v).trans (by simp))) (NNReal.coe_pos.2 hb)
-    rw [show a • x = 0 from funext fun ij ↦ h0 _, doubleNorm_zero, ENNReal.zero_div]
-    exact zero_le
   have hK (v : E) : ‖v‖ ≤ (b⁻¹ : ℝ≥0) * ‖f v‖ := by
     rw [NNReal.coe_inv, le_inv_mul_iff₀ (NNReal.coe_pos.mpr hb)]
     exact hlo v
-  have hmap : (fun ij ↦ f ((a • x) ij)) = a • fun ij ↦ f (x ij) := by
-    funext ij
-    simp only [Pi.smul_apply', map_smul]
-  have hA : doubleNorm ν s (a • x) ≤
-      (b⁻¹ : ℝ≥0) * doubleNorm ν s (a • fun ij ↦ f (x ij)) := by
-    simpa only [ENNReal.ofReal_coe_nnreal, hmap] using f.doubleNorm_le_mul_comp hK (a • x)
-  have hB : doubleNorm ν s (fun ij ↦ f (x ij)) ≤ (D * b : ℝ≥0) * doubleNorm ν s x := by
-    simpa only [ENNReal.ofReal_coe_nnreal] using f.doubleNorm_comp_le hhi x
-  have hd : ((D * b : ℝ≥0) : ℝ≥0∞) ≠ 0 := by simp [hD, hb.ne']
-  calc doubleNorm ν s (a • x) / doubleNorm ν s x
-      ≤ (b⁻¹ : ℝ≥0) * doubleNorm ν s (a • fun ij ↦ f (x ij)) / doubleNorm ν s x :=
-        ENNReal.div_le_div_right hA _
-    _ = (b⁻¹ : ℝ≥0) * ((D * b : ℝ≥0) * (doubleNorm ν s (a • fun ij ↦ f (x ij)) /
-          ((D * b : ℝ≥0) * doubleNorm ν s x))) := by
-        rw [mul_div_assoc, ← mul_div_assoc ((D * b : ℝ≥0) : ℝ≥0∞),
-          ENNReal.mul_div_mul_left _ _ hd ENNReal.coe_ne_top]
-    _ ≤ (b⁻¹ : ℝ≥0) * ((D * b : ℝ≥0) * (doubleNorm ν s (a • fun ij ↦ f (x ij)) /
-          doubleNorm ν s (fun ij ↦ f (x ij)))) := by
-        gcongr
-    _ ≤ (b⁻¹ : ℝ≥0) * ((D * b : ℝ≥0) * maskConst F M ν s) := by
-        gcongr
-        exact div_le_maskConst _ ha
+  calc maskConst E M ν s
+      ≤ (b⁻¹ : ℝ≥0) * ((D * b : ℝ≥0) : ℝ≥0∞) * maskConst F M ν s := by
+        refine f.maskConst_le_mul_of_doubleNorm_le ENNReal.coe_ne_top ?_ ?_
+        · intro n x
+          simpa only [ENNReal.ofReal_coe_nnreal] using f.doubleNorm_le_mul_comp hK x
+        · intro n x
+          simpa only [ENNReal.ofReal_coe_nnreal] using f.doubleNorm_comp_le hhi x
     _ = D * maskConst F M ν s := by
-        rw [← mul_assoc, ← one_mul (((D * b : ℝ≥0) : ℝ≥0∞)), ← mul_assoc,
-          ENNReal.coe_inv_mul_mul_coe_mul hb.ne', mul_one]
+        rw [mul_right_comm, ENNReal.coe_inv_mul_mul_coe_mul hb.ne']
 
 end Transport
 
@@ -451,39 +463,6 @@ theorem maskConst_Lp_eq [SigmaFinite ν] [Fact (1 ≤ s)] (hs : s ≠ ∞)
 
 end Bochner
 
-section MomentChange
-
-variable {𝕜 E : Type*} [NormedField 𝕜] [MeasurableSpace 𝕜] [SeminormedAddCommGroup E]
-  [NormedSpace 𝕜 E] {μ ν : Measure 𝕜} {M : Mask} {p q A B : ℝ≥0∞}
-
-/-- For any two coefficient laws `μ` and `ν`, each with its own moment, comparisons of double
-random norms in both directions transport either mask constant with the product of the two
-comparison multipliers. The multiplier `A` may be infinite. The multiplier `B` may not, since the
-double norms of `ν` at `p` can be infinite while those of `μ` at `q` are finite. -/
-theorem maskConst_le_mul_of_doubleNorm_le (hB : B ≠ ∞)
-    (hpq : ∀ (n : ℕ) (x : Fin n × Fin n → E), doubleNorm μ q x ≤ A * doubleNorm ν p x)
-    (hqp : ∀ (n : ℕ) (x : Fin n × Fin n → E), doubleNorm ν p x ≤ B * doubleNorm μ q x) :
-    maskConst E M μ q ≤ A * B * maskConst E M ν p := by
-  rw [maskConst_def]
-  refine iSup_le fun n ↦ iSup_le fun x ↦ iSup_le fun a ↦ iSup_le fun ha ↦ ?_
-  rcases eq_or_ne B 0 with rfl | hB₀
-  · -- With `B = 0` all double norms vanish.
-    have hp : doubleNorm ν p (a • x) = 0 := by simpa using hqp n (a • x)
-    have hq : doubleNorm μ q (a • x) = 0 := by simpa [hp] using hpq n (a • x)
-    simp [hq]
-  calc doubleNorm μ q (a • x) / doubleNorm μ q x
-      ≤ A * doubleNorm ν p (a • x) / doubleNorm μ q x := ENNReal.div_le_div_right (hpq n _) _
-    _ = A * B * (doubleNorm ν p (a • x) / (B * doubleNorm μ q x)) := by
-        rw [mul_div_assoc, ← ENNReal.mul_div_mul_left _ _ hB₀ hB, mul_div_assoc, mul_assoc]
-    _ ≤ A * B * (doubleNorm ν p (a • x) / doubleNorm ν p x) := by
-        gcongr
-        exact hqp n x
-    _ ≤ A * B * maskConst E M ν p := by
-        gcongr
-        exact div_le_maskConst x ha
-
-end MomentChange
-
 section MomentBound
 
 variable {𝕜 E : Type*} [RCLike 𝕜] [MeasurableSpace 𝕜] [BorelSpace 𝕜] [SeminormedAddCommGroup E]
@@ -495,7 +474,7 @@ their product. The moments need not be ordered. -/
 theorem maskConst_le_sq_mul_of_momentBounds (hν : ∀ᵐ z ∂ν, ‖z‖ = 1)
     (hpq : MomentBound ν E q p K) (hqp : MomentBound ν E p q L) :
     maskConst E M ν q ≤ ((K : ℝ≥0∞) * L) ^ 2 * maskConst E M ν p := by
-  simpa only [mul_pow] using maskConst_le_mul_of_doubleNorm_le (by finiteness)
+  simpa only [mul_pow] using LinearMap.id.maskConst_le_mul_of_doubleNorm_le (by finiteness)
     (fun _ x ↦ hpq.doubleNorm_le_of_ae_norm_eq_one hν x)
     (fun _ x ↦ hqp.doubleNorm_le_of_ae_norm_eq_one hν x)
 
@@ -504,7 +483,7 @@ transport either mask constant with the square of their product. -/
 theorem maskConst_le_sq_mul_of_momentBounds_of_one_le
     (hpq : MomentBound ν E q p K) (hqp : MomentBound ν E p q L) (hK : 1 ≤ K) (hL : 1 ≤ L) :
     maskConst E M ν q ≤ ((K : ℝ≥0∞) * L) ^ 2 * maskConst E M ν p := by
-  simpa only [mul_pow] using maskConst_le_mul_of_doubleNorm_le (by finiteness)
+  simpa only [mul_pow] using LinearMap.id.maskConst_le_mul_of_doubleNorm_le (by finiteness)
     (fun _ x ↦ hpq.doubleNorm_le_of_one_le hK x)
     (fun _ x ↦ hqp.doubleNorm_le_of_one_le hL x)
 
