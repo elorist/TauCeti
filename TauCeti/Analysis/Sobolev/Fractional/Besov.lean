@@ -119,7 +119,7 @@ private theorem exists_mem_kMethod_besov_of_fstToSum_mem (φ : ContDiffBump (0 :
       rw [mul_assoc]
       gcongr⟩
     ⟨‖WeakDerivStep.toBesovCLM F μ p φ‖, fun u ↦ ⟨WeakDerivStep.toBesovCLM F μ p φ u,
-      by rw [lpWeakDerivStep_embed₁]; simpa using WeakDerivStep.toDistr_toBesovCLM φ u,
+      by simp [-TopologicalSpace.Opens.coe_top, lpWeakDerivStep_embed₁],
       ContinuousLinearMap.le_opNorm _ u⟩⟩ hf
   exact ⟨v, hv, by simpa using hvf⟩
 
@@ -140,9 +140,7 @@ private theorem fstToSum_mem_kMethod_of_mem_kMethod_besov {φ : ContDiffBump (0 
       gcongr
       exact le_max_left _ _⟩
     ⟨‖WeakDerivStep.ofBesovCLM F μ p φ‖, fun w ↦ ⟨WeakDerivStep.ofBesovCLM F μ p φ w,
-      by
-        rw [lpWeakDerivStep_embed₁]
-        simpa using WeakDerivStep.toTemperedDistribution_topBaseL_ofBesovCLM φ w,
+      by simp [-TopologicalSpace.Opens.coe_top, lpWeakDerivStep_embed₁],
       ContinuousLinearMap.le_opNorm _ w⟩⟩ hv
   have hgf' : (lpWeakDerivStep F μ p).sumSpaceEmbed g = f :=
     Lp.toTemperedDistribution_injective (hgf.trans hvf)

@@ -137,6 +137,8 @@ def toBesovCLM (φ : ContDiffBump (0 : E)) :
   (exists_toDistr_eq_topBaseL φ).choose
 
 /-- The tempered distribution of `toBesovCLM F μ p φ u` is the field of `u`. -/
+-- Simplify before `Opens.coe_top` rewrites the restriction in the graph type.
+@[simp↓]
 theorem toDistr_toBesovCLM (φ : ContDiffBump (0 : E))
     (u : WeakDerivStep μ ⊤ p
       (ContinuousLinearMap.id ℝ (Lp F p (μ.restrict (⊤ : Opens E))))) :
@@ -152,6 +154,8 @@ def ofBesovCLM (φ : ContDiffBump (0 : E)) :
   (exists_topBaseL_eq_toDistr μ φ).choose
 
 /-- The field of `ofBesovCLM F μ p φ w` represents the tempered distribution of `w`. -/
+-- Simplify before `Opens.coe_top` rewrites the restriction in the graph type.
+@[simp↓]
 theorem toTemperedDistribution_topBaseL_ofBesovCLM (φ : ContDiffBump (0 : E))
     (w : BesovSpace F φ 1 p 1) :
     (topBaseL _ (ofBesovCLM F μ p φ w) : 𝓢'(E, F)) = w.toDistr :=

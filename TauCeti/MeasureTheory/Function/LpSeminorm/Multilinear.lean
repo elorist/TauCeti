@@ -23,9 +23,6 @@ For a continuous multilinear map `B` and functions `w l : α → F l`,
 `x ↦ B (w₀ x, …, w_{r-1} x)` by `‖B‖ ‖w_{l₀}‖_{L^p} ∏_{l ≠ l₀} ‖w_l‖_{L^∞}`: one argument is taken
 in `Lᵖ` and the others in `L^∞`.
 
-For a finite basis `b`, a field of linear maps whose values on the basis belong to `Lᵖ` can be
-assembled in `Lᵖ` using the coordinate functionals (`Module.Basis.memLp_sum_smulRight`).
-
 For a field `H : α → ContinuousMultilinearMap 𝕜 E G` on finite-dimensional spaces `E j` with bases
 `b j`, `ContinuousMultilinearMap.eLpNorm_le_prod_mul_sum_eLpNorm_apply_basis` bounds the `Lᵖ`
 seminorm of `H` by the `Lᵖ` seminorms of its values `x ↦ H x (b j (r j))_j` on tuples of basis
@@ -40,17 +37,6 @@ public section
 
 open MeasureTheory
 open scoped ENNReal
-
-/-- The field of linear maps assembled from `Lᵖ` values on a finite basis belongs to `Lᵖ`. -/
-theorem Module.Basis.memLp_sum_smulRight {α 𝕜 ι E F : Type*} [MeasurableSpace α] {μ : Measure α}
-    [NontriviallyNormedField 𝕜] [CompleteSpace 𝕜] [Fintype ι] [NormedAddCommGroup E]
-    [NormedSpace 𝕜 E] [FiniteDimensional 𝕜 E] [NormedAddCommGroup F] [NormedSpace 𝕜 F]
-    (b : Module.Basis ι 𝕜 E) {p : ℝ≥0∞} {g : ι → α → F} (hg : ∀ i, MemLp (g i) p μ) :
-    MemLp (fun x ↦ ∑ i, (b.coord i).toContinuousLinearMap.smulRight (g i x)) p μ :=
-  memLp_finsetSum (f := fun i x ↦ (b.coord i).toContinuousLinearMap.smulRight (g i x))
-    Finset.univ fun i _ ↦
-      (ContinuousLinearMap.smulRightL 𝕜 𝕜 𝕜 E F (b.coord i).toContinuousLinearMap).comp_memLp'
-        (hg i)
 
 namespace ContinuousMultilinearMap
 

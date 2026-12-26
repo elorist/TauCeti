@@ -9,7 +9,7 @@ public import Mathlib.Analysis.Distribution.Sobolev
 public import TauCeti.Analysis.Sobolev.GraphStep.Iterated
 public import TauCeti.Analysis.Sobolev.GraphStep.WholeSpace
 import TauCeti.Analysis.Sobolev.WeakDeriv.TemperedDistribution
-import TauCeti.MeasureTheory.Function.LpSeminorm.Multilinear
+import TauCeti.MeasureTheory.Function.Lp.FiniteDimensional
 import TauCeti.MeasureTheory.Measure.Restrict
 
 /-!
