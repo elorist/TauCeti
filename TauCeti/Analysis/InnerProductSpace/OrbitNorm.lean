@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Analysis.InnerProductSpace.Adjoint
+import TauCeti.Analysis.Convex.Sequence.LogConvex
 
 /-!
 # Norms along the orbits of a normal operator
@@ -47,25 +48,13 @@ theorem sq_norm_pow_succ_apply_le (hA : IsStarNormal A) (x : E) (k : ℕ) :
 /-- A normal operator satisfies `‖A x‖ᵐ⁺¹ ≤ ‖Aᵐ⁺¹ x‖ ‖x‖ᵐ`. -/
 theorem norm_apply_pow_succ_le (hA : IsStarNormal A) (x : E) (m : ℕ) :
     ‖A x‖ ^ (m + 1) ≤ ‖(A ^ (m + 1)) x‖ * ‖x‖ ^ m := by
-  -- By log-convexity the ratios `‖Aᵏ⁺¹ x‖ / ‖Aᵏ x‖` are at least the first one.
-  have hratio (k : ℕ) : ‖A x‖ * ‖(A ^ k) x‖ ≤ ‖(A ^ (k + 1)) x‖ * ‖x‖ := by
-    induction k with
-    | zero => simp
-    | succ k ih =>
-      rcases (norm_nonneg ((A ^ (k + 1)) x)).eq_or_lt with h0 | h0
-      · rw [← h0, mul_zero]
-        positivity
-      refine le_of_mul_le_mul_right ?_ h0
-      nlinarith [hA.sq_norm_pow_succ_apply_le x k, norm_nonneg (A x),
-        mul_le_mul_of_nonneg_right ih (norm_nonneg ((A ^ (k + 2)) x))]
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    calc ‖A x‖ ^ (m + 1 + 1) = ‖A x‖ * ‖A x‖ ^ (m + 1) := pow_succ' _ _
-      _ ≤ ‖A x‖ * (‖(A ^ (m + 1)) x‖ * ‖x‖ ^ m) := by gcongr
-      _ = ‖A x‖ * ‖(A ^ (m + 1)) x‖ * ‖x‖ ^ m := (mul_assoc ..).symm
-      _ ≤ ‖(A ^ (m + 1 + 1)) x‖ * ‖x‖ * ‖x‖ ^ m :=
-          mul_le_mul_of_nonneg_right (hratio (m + 1)) (by positivity)
-      _ = ‖(A ^ (m + 1 + 1)) x‖ * ‖x‖ ^ (m + 1) := by ring
+  have h := TauCeti.pow_le_mul_pow_mul_pow_of_sq_le_mul
+    (a := fun k ↦ ‖(A ^ k) x‖) (c := 1) (k := m + 1) zero_le_one
+    (norm_nonneg _) (norm_nonneg _) (fun j hj _ ↦ by
+      cases j with
+      | zero => exact (lt_irrefl _ hj).elim
+      | succ j => simpa only [one_mul, Nat.succ_sub_one] using hA.sq_norm_pow_succ_apply_le x j)
+    (Nat.succ_pos m)
+  simpa [mul_comm] using h
 
 end IsStarNormal

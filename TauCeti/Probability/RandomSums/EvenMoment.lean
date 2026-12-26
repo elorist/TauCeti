@@ -8,6 +8,7 @@ module
 public import TauCeti.Probability.RandomSums.Norm
 public import TauCeti.Probability.RandomSums.Symmetry
 import TauCeti.Algebra.BigOperators.Ring.List
+import TauCeti.MeasureTheory.Function.L1Space.Integrable
 import TauCeti.Probability.RandomSums.Norm.Symmetric
 
 /-!
@@ -94,19 +95,15 @@ of order `2m` is integrable. -/
 theorem _root_.MeasureTheory.MemLp.integrable_prod_conj_mul [IsProbabilityMeasure ν]
     {κ : Type*} [Fintype κ] (hν : MemLp id (2 * Fintype.card κ : ℕ) ν) (i j : κ → ι) :
     Integrable (fun z : ι → 𝕜 ↦ ∏ k, conj (z (i k)) * z (j k)) (Measure.pi fun _ ↦ ν) := by
-  have hsum : MemLp (fun z : ι → 𝕜 ↦ ∑ i, ‖z i‖) (2 * Fintype.card κ : ℕ)
-      (Measure.pi fun _ : ι ↦ ν) :=
-    memLp_finsetSum _ fun i _ ↦
-      (hν.comp_measurePreserving (measurePreserving_eval (fun _ : ι ↦ ν) i)).norm
-  refine hsum.integrable_norm_pow'.mono' (continuous_prod_conj_mul i j).aestronglyMeasurable
-    (ae_of_all _ fun z ↦ ?_)
-  have hle (i : ι) : ‖z i‖ ≤ ‖∑ i, ‖z i‖‖ :=
-    (Finset.single_le_sum (fun i _ ↦ norm_nonneg (z i)) (Finset.mem_univ i)).trans
-      (Real.le_norm_self _)
-  rw [norm_prod, pow_mul, ← Finset.card_univ, ← Finset.prod_const]
-  gcongr with k
-  rw [norm_mul, RCLike.norm_conj, sq]
-  exact mul_le_mul (hle _) (hle _) (norm_nonneg _) (norm_nonneg _)
+  let f : κ ⊕ κ → (ι → 𝕜) → 𝕜 := Sum.elim (fun k z ↦ conj (z (i k))) (fun k z ↦ z (j k))
+  have hf (k : κ ⊕ κ) (_ : k ∈ Finset.univ) :
+      MemLp (f k) (Finset.univ : Finset (κ ⊕ κ)).card (Measure.pi fun _ : ι ↦ ν) := by
+    rw [Finset.card_univ, Fintype.card_sum, ← two_mul]
+    cases k with
+    | inl k => exact (hν.comp_measurePreserving (measurePreserving_eval _ (i k))).star
+    | inr k => exact hν.comp_measurePreserving (measurePreserving_eval _ (j k))
+  simpa only [Fintype.prod_sum_type, f, Sum.elim_inl, Sum.elim_inr, Finset.prod_mul_distrib]
+    using integrable_fun_prod_of_memLp_card hf
 
 /-- **Word expansion of an even power of a scalar sum**:
 `|∑ᵢ zᵢ aᵢ|²ⁿ = ∑_w (∏ₖ conj z_{iₖ} z_{jₖ}) (∏ₖ conj a_{iₖ} a_{jₖ})`, summed over the words
