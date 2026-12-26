@@ -23,7 +23,7 @@ measurable function supported on the unit cell and bounded by one. In particular
 the even correlation of the Haar step gives the convolution estimate used to localize
 frequency projections to dyadic bands.
 
-The cell transfer uses the partial-sum identity of
+The cell transfer uses the single-generation identity on each top cell from
 `TauCeti.Analysis.Fourier.Haar.Grid.Shift`. The generator contraction and averaging
 are those of `TauCeti.Analysis.Fourier.Haar.Grid.Steinhaus`.
 
@@ -70,14 +70,12 @@ theorem eLpNorm_steinhausMoment_haarShiftGeneration_haarStep_le
   filter_upwards [unitInterval.ae_coe_lt_one] with t ht
   simp only [Function.comp_apply, φ]
   refine congrArg ENNReal.ofReal (congrArg (steinhausMoment p) (funext fun i ↦ ?_))
-  -- Take the difference of adjacent partial sums to isolate the requested level.
   have hk : ∀ u : ℝ, haarStep u =
       ∑ j ∈ Finset.range (2 ^ 0), (1 : ℝ) * haarStep (2 ^ (0 : ℕ) * u - j) := by simp
-  have hs (N : ℕ) := sum_haarShiftGeneration_eq_sum_sum_haarBlockGenerator_smul_haarCoeff
-    (f := f) (d := 0) (c := fun _ ↦ 1) hk hL a b N ht (hg.integrable hq)
-  have hi := hs (ℓ i + 1)
-  rw [Finset.sum_range_succ, Finset.sum_range_succ, hs (ℓ i)] at hi
-  refine (add_left_cancel hi).trans (Finset.sum_congr rfl fun j hj ↦ ?_)
+  rw [← haarShiftGeneration_add_zsmul_div_two_pow b]
+  refine (haarShiftGeneration_eq_sum_haarBlockGenerator_smul_haarCoeff
+    (f := f) (d := 0) (c := fun _ ↦ 1) hk hL (ℓ i) ht (hg.integrable hq)).trans
+      (Finset.sum_congr rfl fun j hj ↦ ?_)
   rw [haarBlockGenerator_zero_depth, one_mul,
     Nat.sub_add_cancel (Nat.one_le_two_pow.trans (Finset.mem_Ico.mp hj).1), Function.comp_def]
 

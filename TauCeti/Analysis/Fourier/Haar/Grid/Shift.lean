@@ -192,6 +192,21 @@ theorem haarShiftGeneration_eq_sum_haarBlockGenerator_smul_haarCoeff
   congr 2
   field_simp
 
+/-- Shifting the grid offset by a whole number of top cells leaves every dyadic
+generation unchanged, since each top cell contains `2 ^ ℓ` cells of level `ℓ`. -/
+theorem haarShiftGeneration_add_zsmul_div_two_pow {f : ℝ → X} {a L : ℝ} (q : ℤ)
+    {ℓ : ℕ} {x : ℝ} :
+    haarShiftGeneration k f ((a + q • L) / (L / 2 ^ ℓ)) x =
+      haarShiftGeneration k f (a / (L / 2 ^ ℓ)) x := by
+  by_cases hL : L = 0
+  · simp [hL]
+  have hoff : (a + q • L) / (L / 2 ^ ℓ) =
+      a / (L / 2 ^ ℓ) + ((2 ^ ℓ * q : ℤ) : ℝ) := by
+    simp only [zsmul_eq_mul]
+    push_cast
+    field_simp
+  rw [hoff, haarShiftGeneration_add_intCast]
+
 /-- On any top cell of a translated dyadic grid, the sum of the first `N` generations
 is the corresponding unit-interval Haar block sum after rescaling the input to that cell. -/
 theorem sum_haarShiftGeneration_eq_sum_sum_haarBlockGenerator_smul_haarCoeff
@@ -205,13 +220,7 @@ theorem sum_haarShiftGeneration_eq_sum_sum_haarBlockGenerator_smul_haarCoeff
         haarBlockGenerator d (fun j ↦ c (j % 2 ^ d)) (J - 1) t •
           haarCoeff (fun s : I ↦ f (a + q • L + L * s)) J := by
   refine Finset.sum_congr rfl fun ℓ _ ↦ ?_
-  have hoff : a / (L / 2 ^ ℓ) =
-      (a + q • L) / (L / 2 ^ ℓ) + ((-(2 ^ ℓ * q) : ℤ) : ℝ) := by
-    simp only [zsmul_eq_mul]
-    push_cast
-    field_simp
-    ring
-  rw [hoff, haarShiftGeneration_add_intCast]
+  rw [← haarShiftGeneration_add_zsmul_div_two_pow q]
   exact haarShiftGeneration_eq_sum_haarBlockGenerator_smul_haarCoeff hk hL ℓ ht hg
 
 /-- On a top cell, the first `N` generations of a line shift are the first `2 ^ N - 1`
