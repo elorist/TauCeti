@@ -51,6 +51,7 @@ martingales to finite binary models.
   generations.
 * `TauCeti.binaryModel_indicator_iff`: binary models on the whole space for the normalized
   restriction `(μ s)⁻¹ • μ.restrict s` are the binary models on `s` for `μ`, extended by zero.
+* `TauCeti.BinaryModel.continuousLinearMap_comp`: continuous linear maps preserve binary models.
 * `TauCeti.setIntegral_inter_prefix_eq_sum`: the integral over a prefix cell is the sum of the
   integrals over the longer prefix cells extending it.
 * `TauCeti.binaryModel_setAverage`: the averages of a function integrable on `s` over the prefix
@@ -184,6 +185,31 @@ theorem binaryModel_indicator_iff {s : Set Ω} (hs : MeasurableSet s) (hpos : 0 
     rw [setIntegral_indicator hs, setIntegral_indicator hs, inter_right_comm, inter_self,
       inter_comm]
     exact smul_right_injective E (ENNReal.toReal_ne_zero.2 ⟨hc, hc'⟩) hint
+
+/-- **Binary models under a continuous linear map.** The image of a binary model under a continuous
+linear map into a complete space is a binary model of the same length on the same set. -/
+theorem BinaryModel.continuousLinearMap_comp {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
+    [CompleteSpace F] {s : Set Ω} {N : ℕ} {g : ℕ → Ω → E} (h : BinaryModel μ s N g)
+    (L : E →L[ℝ] F) : BinaryModel μ s N fun j ↦ L ∘ g j := by
+  obtain ⟨hE, hs, hpos, hfin, bit, hbit, H⟩ := h
+  -- Each generation takes finitely many values on `s`, so it is integrable there.
+  have hint (j : ℕ) (hj : j ≤ N) : IntegrableOn (g j) s μ := by
+    obtain ⟨val, hval, -⟩ := H j hj
+    have : IsFiniteMeasure (μ.restrict s) := isFiniteMeasure_restrict.2 hfin.ne
+    have hbits : Measurable fun ω ↦ fun i : Fin j ↦ bit i ω :=
+      measurable_pi_iff.2 fun i ↦ hbit i
+    refine (Integrable.of_finite (μ := (μ.restrict s).map fun ω ↦ fun i : Fin j ↦ bit i ω)
+      (f := val)).comp_measurable hbits |>.congr ?_
+    filter_upwards [ae_restrict_of_ae hval, ae_restrict_mem hs] with ω hω hωs
+    simp [hω, hωs]
+  refine ⟨‹_›, hs, hpos, hfin, bit, hbit, fun j hj ↦ ?_⟩
+  obtain ⟨val, hval, hcell⟩ := H j hj
+  refine ⟨L ∘ val, ?_, fun e ↦ ⟨(hcell e).1, ?_⟩⟩
+  · filter_upwards [hval] with ω hω
+    by_cases hωs : ω ∈ s <;> simp [hω, hωs]
+  · simp only [Function.comp_apply]
+    rw [L.integral_comp_comm ((hint j hj).mono_set inter_subset_left),
+      L.integral_comp_comm ((hint N le_rfl).mono_set inter_subset_left), (hcell e).2]
 
 /-- **The generations of a binary model are prefix averages.** For a binary model `g` of length
 `N` on `s` there are measurable bits whose prefix cells in `s` of length `j ≤ N` have mass
