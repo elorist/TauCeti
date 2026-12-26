@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.Probability.Martingale.SquareFunction.Bounds
+import TauCeti.Basic.Real.ConjExponents
 import TauCeti.Probability.Distributions.Geometric.Basic
 import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
 import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
@@ -13,9 +14,9 @@ import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
 /-!
 # Sharp constants for martingale square functions
 
-For `p > 1` on any nonzero Banach space, bounding the terminal value by the square function
-costs at least `p - 1`, and the reverse estimate costs at least `1 / (p - 1)`.
-Together with the Hilbert space inequalities these give the optimal constants in the
+For `p > 1` on any nonzero Banach space, bounding the terminal value by the ℓᵗ norm of the
+jumps costs at least `p - 1`, and the reverse estimate costs at least `1 / (p - 1)`, for
+every `t > 1`. At `t = 2` the Hilbert space inequalities give the optimal constants in the
 respective ranges `2 ≤ p` and `1 < p ≤ 2`. The tests include the initial value.
 
 We use the geometric stopping idea of `TauCeti.unitInterval.exists_binary_doob_counterexample`,
@@ -23,7 +24,7 @@ working directly with the geometric law. While still alive, the path grows by a 
 `r > 1` with probability `r ^ (-p)`. Otherwise it loses the fraction
 `d = (r - 1) / (r ^ p - 1)` of its value and stops. Each possible exit time contributes
 equally to the terminal p-th moment. In units of the last pre-exit value, the sum of
-squared upward jumps tends to `(r - 1) / (r + 1)`, and the exit adds `d ^ 2`.
+the t-th powers of upward jumps tends to `(r - 1) ^ t / (r ^ t - 1)`, and the exit adds `d ^ t`.
 We first let the horizon tend to infinity, using Cesàro convergence of the normalized
 moments. As `r` decreases to one, only this last contribution survives and `d` tends to `1 / p`.
 
@@ -44,7 +45,7 @@ namespace TauCeti
 
 namespace SquareFunction
 
-variable {p r d : ℝ} {q : unitInterval}
+variable {p r d t : ℝ} {q : unitInterval}
 
 /-- At time `n` the exit time `k` is known if it is strictly below `n`. -/
 private def exitFiltration : Filtration ℕ (inferInstance : MeasurableSpace ℕ) where
@@ -175,40 +176,45 @@ private theorem tendsto_moment {E : Type*} [ENorm E] [TopologicalSpace E]
     ENNReal.rpow_inv_rpow hp.ne', moment hp hr hq hcrit n _ hu (hv n) (he n) (hl n),
     ← ENNReal.ofReal_mul (by positivity), mul_add, div_eq_inv_mul]
 
-/-! ### The square function at and before exit -/
+/-! ### The jump norm at and before exit -/
 
-/-- Squared jumps up to time `n` on a surviving path, divided by its squared value. -/
-private def energy (r : ℝ) (n : ℕ) : ℝ :=
-  (r - 1) / (r + 1) + 2 / (r + 1) * (r⁻¹ ^ n) ^ 2
+/-- Sum of the t-th powers of the jumps on a surviving path, including the initial
+value, normalized by the t-th power of the current value. -/
+private def energy (t r : ℝ) (n : ℕ) : ℝ :=
+  (r ^ t)⁻¹ ^ n + (1 - (r ^ t)⁻¹ ^ n) * ((r - 1) ^ t / (r ^ t - 1))
 
-private theorem energy_nonneg (hr : 1 < r) (n : ℕ) : 0 ≤ energy r n := by
-  have := sub_pos.mpr hr
+private theorem energy_nonneg (ht : 0 < t) (hr : 1 < r) (n : ℕ) : 0 ≤ energy t r n := by
   have := zero_lt_one.trans hr
+  have h := Real.one_lt_rpow hr ht
+  have := sub_pos.mpr hr
+  have := sub_pos.mpr h
+  have := sub_nonneg.mpr (pow_le_one₀ (by positivity) (inv_lt_one_of_one_lt₀ h).le (n := n))
   unfold energy
   positivity
 
-private theorem energy_eq (hr : 1 < r) (n : ℕ) :
-    (r ^ n) ^ 2 * energy r n =
-      1 + ∑ j ∈ range n, (r ^ (j + 1) - r ^ j) ^ 2 := by
-  have := zero_lt_one.trans hr
-  have hsum : ∑ j ∈ range n, (r ^ (j + 1) - r ^ j) ^ 2 =
-      ((r ^ n) ^ 2 - 1) * ((r - 1) / (r + 1)) := by
-    rw [pow_right_comm r n 2, ← geom_sum_mul, mul_assoc, sum_mul]
+private theorem energy_eq (ht : 0 < t) (hr : 1 < r) (n : ℕ) :
+    (r ^ n) ^ t * energy t r n =
+      1 + ∑ j ∈ range n, ‖r ^ (j + 1) - r ^ j‖ ^ t := by
+  have hr₀ := zero_lt_one.trans hr
+  have h := Real.one_lt_rpow hr ht
+  have hsum : ∑ j ∈ range n, ‖r ^ (j + 1) - r ^ j‖ ^ t =
+      (∑ j ∈ range n, (r ^ t) ^ j) * (r - 1) ^ t := by
+    rw [sum_mul]
     refine sum_congr rfl fun j _ ↦ ?_
-    rw [pow_right_comm r 2 j, pow_succ]
-    field_simp
-    ring
-  rw [hsum, energy, inv_pow]
+    rw [pow_succ, ← mul_sub_one, Real.norm_of_nonneg (mul_nonneg (by positivity)
+      (sub_nonneg.mpr hr.le)), Real.mul_rpow (by positivity) (sub_nonneg.mpr hr.le),
+      Real.rpow_pow_comm hr₀.le]
+  rw [hsum, geom_sum_eq h.ne', energy, inv_pow, ← Real.rpow_pow_comm hr₀.le]
+  have := sub_pos.mpr h
   field_simp
-  ring
 
-private theorem sum_sq_path (hr : 1 < r) (d : ℝ) (n k : ℕ) :
-    1 + ∑ j ∈ range n, (path r d (j + 1) k - path r d j k) ^ 2 =
-      if k < n then (r ^ k) ^ 2 * (energy r k + d ^ 2) else (r ^ n) ^ 2 * energy r n := by
+private theorem sum_rpow_path (ht : 0 < t) (hr : 1 < r) (hd : 0 ≤ d) (n k : ℕ) :
+    1 + ∑ j ∈ range n, ‖path r d (j + 1) k - path r d j k‖ ^ t =
+      if k < n then (r ^ k) ^ t * (energy t r k + d ^ t) else (r ^ n) ^ t * energy t r n := by
   have halive (m : ℕ) (hm : m ≤ k) :
-      1 + ∑ j ∈ range m, (path r d (j + 1) k - path r d j k) ^ 2 =
-        (r ^ m) ^ 2 * energy r m := by
-    rw [energy_eq hr]
+      1 + ∑ j ∈ range m, ‖path r d (j + 1) k - path r d j k‖ ^ t =
+        (r ^ m) ^ t * energy t r m := by
+    rw [energy_eq ht hr]
     congr 1
     refine sum_congr rfl fun j hj ↦ ?_
     have hjk := (mem_range.mp hj).trans_le hm
@@ -217,37 +223,37 @@ private theorem sum_sq_path (hr : 1 < r) (d : ℝ) (n k : ℕ) :
   · rw [← sum_subset (range_mono (Nat.succ_le_of_lt hk)) (by
       intro j _ hj
       have hkj : k < j := by simp at hj; omega
-      simp [path, hkj, hkj.trans (Nat.lt_succ_self _)]),
-      sum_range_succ, ← add_assoc, halive k le_rfl]
-    simp [path]
-    ring
+      simp [path, hkj, hkj.trans (Nat.lt_succ_self _), Real.zero_rpow ht.ne']),
+      sum_range_succ, ← add_assoc, halive k le_rfl, path_step]
+    have := zero_lt_one.trans hr
+    simp [norm_neg, Real.norm_of_nonneg (show 0 ≤ r ^ k * d by positivity),
+      Real.mul_rpow (show 0 ≤ r ^ k by positivity) hd, mul_add]
   · exact halive n (le_of_not_gt hk)
 
-private theorem jumpNorm_path (hr : 1 < r) (d : ℝ) (n k : ℕ) :
-    jumpNorm (path r d) n 2 k =
-      if k < n then ENNReal.ofReal (r ^ k * √(energy r k + d ^ 2))
-      else ENNReal.ofReal (r ^ n * √(energy r n)) := by
+private theorem jumpNorm_path (ht : 0 < t) (hr : 1 < r) (hd : 0 ≤ d) (n k : ℕ) :
+    jumpNorm (path r d) n t k =
+      if k < n then ENNReal.ofReal (r ^ k * (energy t r k + d ^ t) ^ t⁻¹)
+      else ENNReal.ofReal (r ^ n * (energy t r n) ^ t⁻¹) := by
   have := zero_lt_one.trans hr
-  have he := energy_nonneg hr
-  apply ENNReal.rpow_left_injective (by norm_num : (2 : ℝ) ≠ 0)
-  dsimp only
-  rw [jumpNorm_rpow _ _ two_ne_zero]
+  have := energy_nonneg ht hr k
+  have := energy_nonneg ht hr n
   have hzero : path r d 0 k = 1 := by simp [path]
-  have hs (x : ℝ) : ‖x‖ₑ ^ (2 : ℝ) = ENNReal.ofReal (x ^ 2) := by
-    rw [← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) (by norm_num),
-      Real.rpow_two, Real.norm_eq_abs, sq_abs]
-  simp only [hzero, hs, one_pow, ← ENNReal.ofReal_sum_of_nonneg (fun _ _ ↦ sq_nonneg _),
-    ← ENNReal.ofReal_add zero_le_one (sum_nonneg fun _ _ ↦ sq_nonneg _), sum_sq_path hr]
-  split_ifs <;> rw [ENNReal.ofReal_rpow_of_nonneg (by positivity) (by norm_num),
-    Real.rpow_two, mul_pow,
-    Real.sq_sqrt (by first | exact he _ | exact add_nonneg (he _) (sq_nonneg _))]
+  rw [jumpNorm_def, one_div, hzero, ← ofReal_norm, norm_one,
+    ENNReal.ofReal_rpow_of_nonneg zero_le_one ht.le, Real.one_rpow]
+  simp only [← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) ht.le]
+  rw [← ENNReal.ofReal_sum_of_nonneg (fun _ _ ↦ by positivity),
+    ← ENNReal.ofReal_add zero_le_one (sum_nonneg fun _ _ ↦ by positivity), sum_rpow_path ht hr hd]
+  split_ifs <;> rw [ENNReal.ofReal_rpow_of_nonneg (by positivity) (by positivity),
+    Real.mul_rpow (by positivity) (by positivity), Real.rpow_rpow_inv (by positivity) ht.ne']
 
-private theorem tendsto_energy (hr : 1 < r) :
-    Tendsto (energy r) atTop (𝓝 ((r - 1) / (r + 1))) := by
-  have ht := tendsto_pow_atTop_nhds_zero_of_lt_one
-    (inv_nonneg.mpr (zero_lt_one.trans hr).le) (inv_lt_one_of_one_lt₀ hr)
+private theorem tendsto_energy (ht : 0 < t) (hr : 1 < r) :
+    Tendsto (energy t r) atTop (𝓝 ((r - 1) ^ t / (r ^ t - 1))) := by
+  have h := Real.one_lt_rpow hr ht
+  have hz := tendsto_pow_atTop_nhds_zero_of_lt_one
+    (inv_nonneg.mpr (zero_lt_one.trans h).le) (inv_lt_one_of_one_lt₀ h)
   unfold energy
-  simpa using ((ht.pow 2).const_mul (2 / (r + 1))).const_add ((r - 1) / (r + 1))
+  simpa only [sub_zero, one_mul, zero_add] using
+    hz.add ((hz.const_sub 1).mul_const ((r - 1) ^ t / (r ^ t - 1)))
 
 /-! ### The two limiting inequalities -/
 
@@ -279,13 +285,21 @@ private theorem tendsto_loss (hp : 1 < p) :
   unfold loss
   simpa only [inv_div] using h.inv₀ (zero_lt_one.trans hp).ne'
 
-private theorem tendsto_exit_jumpNorm (hp : 1 < p) :
-    Tendsto (fun r ↦ √((r - 1) / (r + 1) + loss p r ^ 2)) (𝓝[>] 1) (𝓝 p⁻¹) := by
-  have h : Tendsto (fun r : ℝ ↦ (r - 1) / (r + 1)) (𝓝[>] 1) (𝓝 0) := by
-    have ht : Tendsto (fun r : ℝ ↦ r) (𝓝[>] 1) (𝓝 1) := nhdsWithin_le_nhds
-    simpa [Pi.div_def] using (ht.sub_const 1).div (ht.add_const 1) (by norm_num)
-  simpa only [zero_add, Real.sqrt_sq (inv_nonneg.mpr (zero_lt_one.trans hp).le)] using
-    (h.add ((tendsto_loss hp).pow 2)).sqrt
+private theorem tendsto_exit_jumpNorm (hp : 1 < p) (ht : 1 < t) :
+    Tendsto (fun r ↦ ((r - 1) ^ t / (r ^ t - 1) + loss p r ^ t) ^ t⁻¹)
+      (𝓝[>] 1) (𝓝 p⁻¹) := by
+  have ht₀ := zero_lt_one.trans ht
+  -- Factor the upward contribution as a vanishing power times the loss at exponent t.
+  have h : Tendsto (fun r : ℝ ↦ (r - 1) ^ t / (r ^ t - 1)) (𝓝[>] 1) (𝓝 0) := by
+    have hr : Tendsto (fun r : ℝ ↦ r) (𝓝[>] 1) (𝓝 1) := nhdsWithin_le_nhds
+    have hu := ((hr.sub_const 1).rpow_const (.inr (sub_nonneg.mpr ht.le))).mul (tendsto_loss ht)
+    rw [sub_self, Real.zero_rpow (sub_pos.mpr ht).ne', zero_mul] at hu
+    refine hu.congr' (eventually_mem_nhdsWithin.mono fun r hr ↦ ?_)
+    dsimp [loss]
+    rw [← mul_div_assoc, ← Real.rpow_add_one (sub_pos.mpr hr).ne', sub_add_cancel]
+  simpa only [zero_add, Real.rpow_rpow_inv (inv_nonneg.mpr (zero_lt_one.trans hp).le) ht₀.ne']
+    using (h.add ((tendsto_loss hp).rpow_const (.inr ht₀.le))).rpow_const
+      (.inr (inv_nonneg.mpr ht₀.le))
 
 /-- A uniform comparison passes to the limits of the normalized moments.
 The common exit probability cancels before taking p-th roots. -/
@@ -308,17 +322,17 @@ private theorem le_of_moments {a b : ℝ} {C : ℝ≥0} {x y : ℕ → ℝ≥0�
   exact hlim
 
 /-- The exit values in the two inequalities after letting the horizon tend to infinity. -/
-private theorem exit_bounds (hp : 1 < p) (hr : 1 < r) {C : ℝ≥0} :
-    (MartingaleTypeBound ℝ 2 p C →
-      1 - loss p r ≤ C * √((r - 1) / (r + 1) + loss p r ^ 2)) ∧
-    (MartingaleCotypeBound ℝ 2 p C →
-      √((r - 1) / (r + 1) + loss p r ^ 2) ≤ C * (1 - loss p r)) := by
+private theorem exit_bounds (hp : 1 < p) (ht : 1 < t) (hr : 1 < r) {C : ℝ≥0} :
+    (MartingaleTypeBound ℝ t p C →
+      1 - loss p r ≤ C * ((r - 1) ^ t / (r ^ t - 1) + loss p r ^ t) ^ t⁻¹) ∧
+    (MartingaleCotypeBound ℝ t p C →
+      ((r - 1) ^ t / (r ^ t - 1) + loss p r ^ t) ^ t⁻¹ ≤ C * (1 - loss p r)) := by
   obtain ⟨hd, q, hq, hcrit, hmean⟩ := parameters hp hr
   have hp₀ := zero_lt_one.trans hp
   have hr₀ := zero_lt_one.trans hr
   have hd₁ := sub_nonneg.mpr hd.2
   have hf := (martingale_path hr hd hq hmean).martingaleOnCover
-  have ht := tendsto_moment hp₀ hr₀ hq hcrit (path r (loss p r))
+  have hf_lim := tendsto_moment hp₀ hr₀ hq hcrit (path r (loss p r))
     (u := fun _ ↦ 1 - loss p r) (v := fun _ ↦ 1)
     (fun _ ↦ hd₁) (fun _ ↦ zero_le_one)
     (fun n k hk ↦ by
@@ -326,21 +340,25 @@ private theorem exit_bounds (hp : 1 < p) (hr : 1 < r) {C : ℝ≥0} :
     (fun n k hk ↦ by
       rw [path, ite_eq_right (not_lt.mpr hk), Real.eNorm_eq_ofReal (by positivity), mul_one])
     tendsto_const_nhds tendsto_const_nhds
-  have hs := tendsto_moment hp₀ hr₀ hq hcrit (fun n ↦ jumpNorm (path r (loss p r)) n 2)
-    (u := fun k ↦ √(energy r k + loss p r ^ 2)) (v := fun n ↦ √(energy r n))
-    (fun _ ↦ Real.sqrt_nonneg _) (fun _ ↦ Real.sqrt_nonneg _)
-    (fun n k hk ↦ by rw [eNorm_eq_self, jumpNorm_path hr, ite_eq_left hk])
-    (fun n k hk ↦ by rw [eNorm_eq_self, jumpNorm_path hr, ite_eq_right (not_lt.mpr hk)])
-    ((tendsto_energy hr).add_const _).sqrt (tendsto_energy hr).sqrt
+  have ht₀ := zero_lt_one.trans ht
+  have he := energy_nonneg ht₀ hr
+  have hd₀ := hd.1
+  have hu := tendsto_energy ht₀ hr
+  have hs := tendsto_moment hp₀ hr₀ hq hcrit (fun n ↦ jumpNorm (path r (loss p r)) n t)
+    (u := fun k ↦ (energy t r k + loss p r ^ t) ^ t⁻¹) (v := fun n ↦ (energy t r n) ^ t⁻¹)
+    (fun k ↦ by have := he k; positivity) (fun n ↦ by have := he n; positivity)
+    (fun n k hk ↦ by rw [eNorm_eq_self, jumpNorm_path ht₀ hr hd₀, ite_eq_left hk])
+    (fun n k hk ↦ by rw [eNorm_eq_self, jumpNorm_path ht₀ hr hd₀, ite_eq_right (not_lt.mpr hk)])
+    ((hu.add_const _).rpow_const (.inr (by positivity))) (hu.rpow_const (.inr (by positivity)))
+  have := sub_pos.mpr hr
+  have := sub_pos.mpr (Real.one_lt_rpow hr ht₀)
   constructor
   · intro h
-    exact le_of_moments hp₀ hq hd₁ (Real.sqrt_nonneg _) ht hs fun n ↦
-      h.eLpNorm_le_of_martingaleOnCover (by norm_num) hp.le hf
-        (fun j _ ↦ path_memLp hr hd j _)
+    exact le_of_moments hp₀ hq hd₁ (by positivity) hf_lim hs fun n ↦
+      h.eLpNorm_le_of_martingaleOnCover ht.le hp.le hf (fun j _ ↦ path_memLp hr hd j _)
   · intro h
-    exact le_of_moments hp₀ hq (Real.sqrt_nonneg _) hd₁ hs ht fun n ↦
-      h.eLpNorm_jumpNorm_le_of_martingaleOnCover (by norm_num) hp.le hf
-        (fun j _ ↦ path_memLp hr hd j _)
+    exact le_of_moments hp₀ hq (by positivity) hd₁ hs hf_lim fun n ↦
+      h.eLpNorm_jumpNorm_le_of_martingaleOnCover ht.le hp.le hf (fun j _ ↦ path_memLp hr hd j _)
 
 end SquareFunction
 
@@ -349,24 +367,25 @@ open SquareFunction
 variable {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [CompleteSpace X] [Nontrivial X]
   {p : ℝ} {C : ℝ≥0}
 
-/-- On any nonzero Banach space the terminal norm estimate by the square function
+/-- On any nonzero Banach space a martingale type bound with inner exponent `t > 1`
 requires a constant at least `p - 1`. -/
-theorem MartingaleTypeBound.sub_one_le (h : MartingaleTypeBound X 2 p C) :
+theorem MartingaleTypeBound.sub_one_le {t : ℝ} (h : MartingaleTypeBound X t p C) (ht : 1 < t) :
     p - 1 ≤ (C : ℝ) := by
   by_cases hp : 1 < p
   · obtain ⟨x, hx⟩ := exists_norm_eq X (zero_le_one : (0 : ℝ) ≤ 1)
     have hℝ := h.of_linearIsometry (LinearIsometry.toSpanSingleton ℝ X hx)
     have hlim := le_of_tendsto_of_tendsto ((tendsto_loss hp).const_sub 1)
-      ((tendsto_exit_jumpNorm hp).const_mul (C : ℝ))
-      (eventually_mem_nhdsWithin.mono fun r hr ↦ (exit_bounds hp hr).1 hℝ)
+      ((tendsto_exit_jumpNorm hp ht).const_mul (C : ℝ))
+      (eventually_mem_nhdsWithin.mono fun r hr ↦ (exit_bounds hp ht hr).1 hℝ)
     have hp₀ := zero_lt_one.trans hp
     field_simp at hlim
     linarith
   · exact (sub_nonpos.mpr (le_of_not_gt hp)).trans C.coe_nonneg
 
-/-- On any nonzero Banach space the square function estimate by the terminal norm
+/-- On any nonzero Banach space a martingale cotype bound with inner exponent `q > 1`
 requires a constant at least `p' - 1`, where `p'` is the conjugate exponent. -/
-theorem MartingaleCotypeBound.conjExponent_sub_one_le (h : MartingaleCotypeBound X 2 p C) :
+theorem MartingaleCotypeBound.conjExponent_sub_one_le {q : ℝ} (h : MartingaleCotypeBound X q p C)
+    (hq : 1 < q) :
     Real.conjExponent p - 1 ≤ (C : ℝ) := by
   rw [Real.conjExponent]
   rcases lt_trichotomy p 1 with hp | rfl | hp
@@ -376,9 +395,9 @@ theorem MartingaleCotypeBound.conjExponent_sub_one_le (h : MartingaleCotypeBound
     linarith [C.coe_nonneg]
   obtain ⟨x, hx⟩ := exists_norm_eq X (zero_le_one : (0 : ℝ) ≤ 1)
   have hℝ := h.of_linearIsometry (LinearIsometry.toSpanSingleton ℝ X hx)
-  have hlim := le_of_tendsto_of_tendsto (tendsto_exit_jumpNorm hp)
+  have hlim := le_of_tendsto_of_tendsto (tendsto_exit_jumpNorm hp hq)
     (((tendsto_loss hp).const_sub 1).const_mul (C : ℝ))
-    (eventually_mem_nhdsWithin.mono fun r hr ↦ (exit_bounds hp hr).2 hℝ)
+    (eventually_mem_nhdsWithin.mono fun r hr ↦ (exit_bounds hp hq hr).2 hℝ)
   have hp₀ := zero_lt_one.trans hp
   have := sub_pos.mpr hp
   field_simp at hlim ⊢
@@ -392,24 +411,18 @@ The inequality `‖fₙ‖ₚ ≤ C ‖Sₙ‖ₚ` holds on all finite probabili
 `C ≥ p - 1`. -/
 theorem martingaleTypeBound_two_hilbert_iff (hp : 2 ≤ p) :
     MartingaleTypeBound H 2 p C ↔ p - 1 ≤ (C : ℝ) := by
-  refine ⟨fun h ↦ h.sub_one_le, fun h ↦ ?_⟩
+  refine ⟨fun h ↦ h.sub_one_le one_lt_two, fun h ↦ ?_⟩
   have hp₁ : 1 < p := by linarith
-  have hle : Real.conjExponent p ≤ p := by
-    rw [Real.conjExponent, div_le_iff₀ (sub_pos.mpr hp₁)]
-    nlinarith
   exact (martingaleTypeBound_hilbert H hp₁).mono (by norm_num) le_rfl
-    (by rwa [max_eq_left hle, Real.toNNReal_le_iff_le_coe])
+    (by rwa [Real.max_conjExponent_of_two_le hp, Real.toNNReal_le_iff_le_coe])
 
 /-- **Burkholder's sharp square function estimate** for a nonzero Hilbert space, `1 < p ≤ 2`.
 The inequality `‖Sₙ‖ₚ ≤ C ‖fₙ‖ₚ` holds on all finite probability spaces exactly for
 `C ≥ p' - 1`. -/
 theorem martingaleCotypeBound_two_hilbert_iff (hp : 1 < p) (hp₂ : p ≤ 2) :
     MartingaleCotypeBound H 2 p C ↔ Real.conjExponent p - 1 ≤ (C : ℝ) := by
-  refine ⟨fun h ↦ h.conjExponent_sub_one_le, fun h ↦ ?_⟩
-  have hle : p ≤ Real.conjExponent p := by
-    rw [Real.conjExponent, le_div_iff₀ (sub_pos.mpr hp)]
-    nlinarith
+  refine ⟨fun h ↦ h.conjExponent_sub_one_le one_lt_two, fun h ↦ ?_⟩
   exact (martingaleCotypeBound_hilbert H hp).mono (by norm_num) le_rfl
-    (by rwa [max_eq_right hle, Real.toNNReal_le_iff_le_coe])
+    (by rwa [Real.max_conjExponent_of_le_two hp hp₂, Real.toNNReal_le_iff_le_coe])
 
 end TauCeti
