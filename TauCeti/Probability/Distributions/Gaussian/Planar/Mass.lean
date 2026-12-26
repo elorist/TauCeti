@@ -114,11 +114,7 @@ theorem measureReal_prod_gaussianReal_filled_hypograph {v : ℝ≥0} (hv : v ≠
   have hf' : AEMeasurable f (volume.restrict (Ioc (-w) w)) := by
     rwa [Measure.restrict_congr_set Ioo_ae_eq_Ioc] at hf
   have hi : IntegrableOn (fun t ↦ cdf ν (f t) * gaussianPDFReal 0 v t) (Ioc (-w) w) :=
-    (integrable_gaussianPDFReal 0 v).integrableOn.bdd_mul
-      ((monotone_cdf ν).measurable.comp_aemeasurable hf').aestronglyMeasurable
-      (.of_forall fun t ↦ by
-        rw [Real.norm_eq_abs, abs_of_nonneg (cdf_nonneg _ _)]
-        exact cdf_le_one _ _)
+    (integrable_gaussianPDFReal 0 v).integrableOn.mul_of_top_right (ν.memLp_cdf_comp hf' ⊤)
   have hadd := intervalIntegral.integral_add_adjacent_intervals
     ((intervalIntegrable_iff_integrableOn_Ioc_of_le hx).2
       (hi.mono_set (Ioc_subset_Ioc (by linarith) hxw)))
