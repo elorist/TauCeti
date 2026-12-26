@@ -65,12 +65,12 @@ variable {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteD
   [MeasurableSpace E] [BorelSpace E] [NormedAddCommGroup F] [NormedSpace ℂ F] [CompleteSpace F]
   {μ : Measure E} [μ.IsAddHaarMeasure] {p : ℝ≥0∞} [Fact (1 ≤ p)]
 
-/-- **`W^{1,p} ⊆ B^1_{p,∞}`**, membership form: the field of an element of `W^{1,p}(μ; F)` lies in
-the Besov space `B^1_{p,∞}(E, F)`, for every `1 ≤ p ≤ ∞` and every complex Banach space `F`. -/
-theorem memBesov_topBaseL (φ : ContDiffBump (0 : E))
-    (u : WeakDerivStep μ ⊤ p
-      (ContinuousLinearMap.id ℝ (Lp F p (μ.restrict (⊤ : Opens E))))) :
-    (topBaseL _ u : 𝓢'(E, F)).MemBesov φ 1 p ∞ := by
+/-- **`W^{1,p} ⊆ B^1_{p,∞}`**, membership form. The field selected by `base` in a whole-space
+weak-derivative graph lies in `B^1_{p,∞}(E, F)` for `1 ≤ p ≤ ∞` and complex Banach space `F`. -/
+theorem memBesov_topBaseL {X : Type*} [AddCommGroup X] [Module ℝ X] [TopologicalSpace X]
+    (φ : ContDiffBump (0 : E)) (base : X →L[ℝ] Lp F p (μ.restrict (⊤ : Opens E)))
+    (u : WeakDerivStep μ ⊤ p base) :
+    (topBaseL base u : 𝓢'(E, F)).MemBesov φ 1 p ∞ := by
   obtain ⟨_, hT⟩ := Lp.exists_toTemperedDistribution_eq_and_norm_le (F := F) (p := p) μ volume
   obtain ⟨C, -, h⟩ := BesovSpace.exists_toDistr_eq_and_norm_le_of_lineDerivOp_eq (F := F) φ
     (stdOrthonormalBasis ℝ E)
@@ -109,7 +109,7 @@ private theorem exists_toDistr_eq_topBaseL (φ : ContDiffBump (0 : E)) :
       (topBaseL (ContinuousLinearMap.id ℝ (Lp F p (μ.restrict (⊤ : Opens E))))))
     ((BesovSpace.toDistrCLM F φ 1 p ∞).restrictScalars ℝ) BesovSpace.toDistrCLM_injective (by
       rintro _ ⟨u, rfl⟩
-      exact ⟨(memBesov_topBaseL φ u).toBesovSpace, by simp⟩)
+      exact ⟨(memBesov_topBaseL φ _ u).toBesovSpace, by simp⟩)
   exact ⟨T, fun u ↦ by simpa using DFunLike.congr_fun hT u⟩
 
 variable (μ) in
@@ -117,15 +117,13 @@ private theorem exists_topBaseL_eq_toDistr (φ : ContDiffBump (0 : E)) :
     ∃ T : BesovSpace F φ 1 p 1 →L[ℝ] WeakDerivStep μ ⊤ p
       (ContinuousLinearMap.id ℝ (Lp F p (μ.restrict (⊤ : Opens E)))),
       ∀ w, (topBaseL _ (T w) : 𝓢'(E, F)) = w.toDistr := by
-  obtain ⟨_, hvol⟩ := Lp.exists_toTemperedDistribution_eq_and_norm_le (F := F) (p := p) volume μ
   obtain ⟨T, hT⟩ := ContinuousLinearMap.exists_comp_eq_of_range_le_range
     ((BesovSpace.toDistrCLM F φ 1 p 1).restrictScalars ℝ)
     (((Lp.toTemperedDistributionCLM F μ p).restrictScalars ℝ).comp
       (topBaseL (ContinuousLinearMap.id ℝ (Lp F p (μ.restrict (⊤ : Opens E))))))
     (Lp.toTemperedDistribution_injective.comp (topBaseL_injective Function.injective_id)) (by
       rintro _ ⟨w, rfl⟩
-      obtain ⟨f, hf, -⟩ := hvol (BesovSpace.toLpCLM F φ p 1 one_pos w)
-      rw [BesovSpace.coe_toLpCLM] at hf
+      obtain ⟨f, hf⟩ := BesovSpace.exists_toTemperedDistribution_eq_toDistr μ one_pos w
       obtain ⟨u, rfl⟩ := exists_topBaseL_eq_of_memBesov (hf ▸ w.memBesov_toDistr)
       exact ⟨u, by simpa using hf⟩)
   exact ⟨T, fun w ↦ by simpa using DFunLike.congr_fun hT w⟩

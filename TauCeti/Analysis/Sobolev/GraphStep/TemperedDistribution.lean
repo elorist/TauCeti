@@ -9,6 +9,7 @@ public import Mathlib.Analysis.Distribution.Sobolev
 public import TauCeti.Analysis.Sobolev.GraphStep.Iterated
 public import TauCeti.Analysis.Sobolev.GraphStep.WholeSpace
 import TauCeti.Analysis.Sobolev.WeakDeriv.TemperedDistribution
+import TauCeti.MeasureTheory.Function.LpSeminorm.Multilinear
 import TauCeti.MeasureTheory.Measure.Restrict
 
 /-!
@@ -68,13 +69,13 @@ variable {E F : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensi
   [MeasurableSpace E] [BorelSpace E] [NormedAddCommGroup F] [NormedSpace ℂ F] [CompleteSpace F]
   {μ : Measure E} [μ.HasTemperateGrowth] [IsFiniteMeasureOnCompacts μ] {p : ℝ≥0∞} [Fact (1 ≤ p)]
 
-/-- The directional derivative of the field of `u ∈ W^{1,p}`, as a tempered distribution, is the
-`Lᵖ` function obtained by evaluating the weak derivative of `u`. -/
+/-- The directional derivative of the field selected by `base`, as a tempered distribution, is
+the `Lᵖ` function obtained by evaluating the weak derivative of that field. -/
 theorem lineDerivOp_toTemperedDistribution_topBaseL
-    (u : WeakDerivStep μ ⊤ p
-      (ContinuousLinearMap.id ℝ (Lp F p (μ.restrict (⊤ : Opens E))))) (v : E) :
-    ∂_{v} (topBaseL _ u : 𝓢'(E, F)) =
-      ((ContinuousLinearMap.apply ℝ F v).compLp (topWeakFDerivL _ u) : Lp F p μ) := by
+    {X : Type*} [AddCommGroup X] [Module ℝ X] [TopologicalSpace X]
+    (base : X →L[ℝ] Lp F p (μ.restrict (⊤ : Opens E))) (u : WeakDerivStep μ ⊤ p base) (v : E) :
+    ∂_{v} (topBaseL base u : 𝓢'(E, F)) =
+      ((ContinuousLinearMap.apply ℝ F v).compLp (topWeakFDerivL base u) : Lp F p μ) := by
   refine HasWeakLineDerivOn.lineDerivOp_toTemperedDistribution_eq <|
     ((hasWeakFDerivOn_topBaseL _ u).hasWeakLineDerivOn v).congr_ae_deriv (ae_restrict_of_ae ?_)
   filter_upwards [(ContinuousLinearMap.apply ℝ F v).coeFn_compLp (topWeakFDerivL _ u)] with x hx
@@ -88,10 +89,7 @@ theorem exists_topBaseL_eq_of_lineDerivOp_eq {ι : Type*} [Finite ι] (b : Modul
       (ContinuousLinearMap.id ℝ (Lp F p (μ.restrict (⊤ : Opens E)))),
       topBaseL _ u = f := by
   have := Fintype.ofFinite ι
-  have hD : MemLp (fun x ↦ ∑ i, (b.coord i).toContinuousLinearMap.smulRight (g i x)) p μ :=
-    memLp_finsetSum (f := fun i x ↦ (b.coord i).toContinuousLinearMap.smulRight (g i x))
-      Finset.univ fun i _ ↦ (Lp.memLp (g i)).continuousLinearMap_comp (𝕜 := ℝ) (F := E →L[ℝ] F)
-        (ContinuousLinearMap.smulRightL ℝ ℝ ℝ E F (b.coord i).toContinuousLinearMap)
+  have hD := b.memLp_sum_smulRight fun i ↦ Lp.memLp (g i)
   have hf : LocallyIntegrableOn f (⊤ : Opens E) μ :=
     ((Lp.memLp f).locallyIntegrable Fact.out).locallyIntegrableOn _
   exact ⟨mkTop f (hD.toLp _) <| (b.hasWeakFDerivOn_sum_smulRight hf fun i ↦

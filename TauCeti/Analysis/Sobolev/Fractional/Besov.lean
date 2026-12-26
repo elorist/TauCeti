@@ -47,8 +47,8 @@ and `d` is the dimension of `E`. No geometric condition on `F` is needed, and `p
 
 ## The argument
 
-The endpoints of the couple `(Lᵖ, W^{1,p})` are not Besov spaces, but each lies between two Besov
-spaces that differ only in the fine index:
+Each endpoint of the couple `(Lᵖ, W^{1,p})` lies between two Besov spaces that differ only in the
+fine index:
 
 `B^0_{p,1} ⊆ Lᵖ ⊆ B^0_{p,∞}` and `B^1_{p,1} ⊆ W^{1,p} ⊆ B^1_{p,∞}`
 
@@ -201,14 +201,6 @@ theorem slobodeckijEnergy_two_lt_top_iff_memSobolev {H : Type*} [NormedAddCommGr
 
 /-! ### The isomorphisms of Banach spaces -/
 
-/-- An element of `B^s_{p,q}`, `s > 0`, is represented by a function in `Lᵖ(μ; F)`. -/
-private theorem exists_toTemperedDistribution_eq_toDistr (μ : Measure E) [μ.IsAddHaarMeasure]
-    [Fact (1 ≤ q)] {φ : ContDiffBump (0 : E)} (hs : 0 < s) (w : BesovSpace F φ s p q) :
-    ∃ f : Lp F p μ, (f : 𝓢'(E, F)) = w.toDistr := by
-  obtain ⟨_, hC⟩ := Lp.exists_toTemperedDistribution_eq_and_norm_le (F := F) (p := p) volume μ
-  obtain ⟨f, hf, -⟩ := hC (BesovSpace.toLpCLM F φ p q hs w)
-  exact ⟨f, hf.trans (BesovSpace.coe_toLpCLM hs w)⟩
-
 namespace CompatibleCouple
 
 variable [Fact (1 ≤ q)]
@@ -233,7 +225,7 @@ private theorem exists_equiv_toDistr_eq (φ : ContDiffBump (0 : E)) (hs : s ∈ 
           fstToSum_mem_kMethod_lpWeakDerivStep_iff_memBesov φ hs Fact.out] at hu
         exact ⟨hu.toBesovSpace, by simp⟩
       · rintro ⟨w, rfl⟩
-        obtain ⟨f, hf⟩ := exists_toTemperedDistribution_eq_toDistr μ hs.1 w
+        obtain ⟨f, hf⟩ := BesovSpace.exists_toTemperedDistribution_eq_toDistr μ hs.1 w
         have hw := (fstToSum_mem_kMethod_lpWeakDerivStep_iff_memBesov φ hs Fact.out).2
           (hf ▸ w.memBesov_toDistr)
         refine ⟨KMethodSpace.mk _ hw, ?_⟩
@@ -258,6 +250,17 @@ theorem toDistr_lpWeakDerivStepKMethodEquiv (φ : ContDiffBump (0 : E)) (hs : s 
       ((lpWeakDerivStep F μ p).sumSpaceEmbed (KMethodSpace.toSumₗ u) : Lp F p μ) :=
   (exists_equiv_toDistr_eq φ hs).choose_spec u
 
+/-- The ambient `Lᵖ` class of the inverse image of `w` under `lpWeakDerivStepKMethodEquiv`
+represents the tempered distribution of `w`. -/
+-- Simplify before `Opens.coe_top` rewrites the restriction in the graph type.
+@[simp↓]
+theorem toTemperedDistribution_sumSpaceEmbed_lpWeakDerivStepKMethodEquiv_symm
+    (φ : ContDiffBump (0 : E)) (hs : s ∈ Ioo 0 1) (w : BesovSpace F φ s p q) :
+    ((lpWeakDerivStep F μ p).sumSpaceEmbed
+      (KMethodSpace.toSumₗ ((lpWeakDerivStepKMethodEquiv F μ p q φ hs).symm w)) : 𝓢'(E, F)) =
+        w.toDistr := by
+  rw [← toDistr_lpWeakDerivStepKMethodEquiv φ hs, ContinuousLinearEquiv.apply_symm_apply]
+
 end CompatibleCouple
 
 namespace FractionalSobolev
@@ -276,7 +279,7 @@ private theorem exists_equiv_toDistr_eq (φ : ContDiffBump (0 : E)) (hp : p ≠ 
           ((mem_range_toLp_iff (𝕜 := ℂ) hp).1 ⟨u, rfl⟩)
         exact ⟨hu.toBesovSpace, by simp⟩
       · rintro ⟨w, rfl⟩
-        obtain ⟨f, hf⟩ := exists_toTemperedDistribution_eq_toDistr μ hs.1 w
+        obtain ⟨f, hf⟩ := BesovSpace.exists_toTemperedDistribution_eq_toDistr μ hs.1 w
         exact ⟨mk hp f ((slobodeckijEnergy_lt_top_iff_memBesov φ hp hs).2
           (hf ▸ w.memBesov_toDistr)), by simpa using hf⟩)
   exact ⟨e, fun u ↦ by simpa using DFunLike.congr_fun he u⟩
