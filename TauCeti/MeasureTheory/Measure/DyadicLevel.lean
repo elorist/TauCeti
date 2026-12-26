@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
+import TauCeti.MeasureTheory.MeasurableSpace.EventuallyMeasurable
 import TauCeti.MeasureTheory.Measure.Partition
 import TauCeti.Order.Disjoint
 
@@ -230,7 +231,7 @@ theorem DyadicLevel.exists_refinement_not_le_eventuallyMeasurableSpace (hb : b �
     (hBμ.symm ▸ (ENNReal.half_pos hk0).ne' : μ B ≠ 0)
   refine ⟨H, haH, hHb, hH, fun hle ↦ ?_⟩
   -- A set of `a` is null or has at least the mass of a cell, and `G` has a mass in between.
-  obtain ⟨A, hA, hGA⟩ := hle G hG
+  obtain ⟨A, hA, hGA⟩ := eventuallyMeasurableSet_iff.1 (hle G hG)
   obtain ⟨I, hI⟩ := hDae A hA
   have hGI := measure_congr (hGA.trans hI)
   rcases I.eq_empty_or_nonempty with rfl | ⟨i, hi⟩

@@ -8,7 +8,9 @@ module
 public import Mathlib.MeasureTheory.Integral.Average
 public import Mathlib.Probability.Martingale.Basic
 public import TauCeti.MeasureTheory.Measure.DyadicLevel
+import Mathlib.MeasureTheory.SpecificCodomains.Pi
 import TauCeti.MeasureTheory.Function.ConditionalExpectation.DyadicLevel
+import TauCeti.MeasureTheory.Function.ConditionalExpectation.Indicator
 
 /-!
 # Sampling a dyadic martingale as a finite binary martingale
@@ -35,6 +37,13 @@ expectation onto `ℱ j` is the average over the prefix cells of length `k j`
 `f n` over the prefix cells recovers `f j` at the generation `k j` almost everywhere. A constant
 initial value is recovered at generation zero.
 
+These generations are only monotone, since `f` itself need not change from one time to the next.
+When the levels increase strictly, even up to null sets, they can be made strictly increasing
+(`MeasureTheory.Martingale.exists_binaryModel_strictMono_ae_eq_of_not_le`): sample `f` together
+with the martingale `E[1_{A i} | ℱ j]`, `i < n`, where `A i` is a set of `ℱ (i + 1)` that is not
+almost everywhere equal to a set of `ℱ i`. The coordinate `i` of this martingale differs at the
+times `i` and `i + 1`, and the auxiliary coordinates are then projected away.
+
 Combined with approximation by dyadic martingales, this reduces inequalities for general
 martingales to finite binary models.
 
@@ -51,6 +60,8 @@ martingales to finite binary models.
   generations.
 * `TauCeti.binaryModel_indicator_iff`: binary models on the whole space for the normalized
   restriction `(μ s)⁻¹ • μ.restrict s` are the binary models on `s` for `μ`, extended by zero.
+* `TauCeti.BinaryModel.integrableOn`: the generations of a binary model on `s` are integrable on
+  `s`.
 * `TauCeti.BinaryModel.continuousLinearMap_comp`: continuous linear maps preserve binary models.
 * `TauCeti.setIntegral_inter_prefix_eq_sum`: the integral over a prefix cell is the sum of the
   integrals over the longer prefix cells extending it.
@@ -59,6 +70,8 @@ martingales to finite binary models.
 * `MeasureTheory.Martingale.exists_binaryModel_ae_eq`: a martingale whose levels up to time `n`
   are dyadic levels is sampled, at monotone generations ending at the last one, by a finite
   binary model on the whole space.
+* `MeasureTheory.Martingale.exists_binaryModel_strictMono_ae_eq_of_not_le`: if these levels
+  increase strictly, even up to null sets, then the generations can be chosen strictly increasing.
 
 ## References
 
@@ -186,30 +199,33 @@ theorem binaryModel_indicator_iff {s : Set Ω} (hs : MeasurableSet s) (hpos : 0 
       inter_comm]
     exact smul_right_injective E (ENNReal.toReal_ne_zero.2 ⟨hc, hc'⟩) hint
 
+/-- The generations `g j`, `j ≤ N`, of a binary model of length `N` on `s` are integrable on `s`:
+each takes finitely many values there, up to a null set. -/
+theorem BinaryModel.integrableOn {s : Set Ω} {N : ℕ} {g : ℕ → Ω → E} (h : BinaryModel μ s N g)
+    {j : ℕ} (hj : j ≤ N) : IntegrableOn (g j) s μ := by
+  obtain ⟨-, hs, -, hfin, bit, hbit, H⟩ := h
+  obtain ⟨val, hval, -⟩ := H j hj
+  have : IsFiniteMeasure (μ.restrict s) := isFiniteMeasure_restrict.2 hfin.ne
+  have hbits : Measurable fun ω ↦ fun i : Fin j ↦ bit i ω := measurable_pi_iff.2 fun i ↦ hbit i
+  refine (Integrable.of_finite (μ := (μ.restrict s).map fun ω ↦ fun i : Fin j ↦ bit i ω)
+    (f := val)).comp_measurable hbits |>.congr ?_
+  filter_upwards [ae_restrict_of_ae hval, ae_restrict_mem hs] with ω hω hωs
+  simp [hω, hωs]
+
 /-- **Binary models under a continuous linear map.** The image of a binary model under a continuous
 linear map into a complete space is a binary model of the same length on the same set. -/
 theorem BinaryModel.continuousLinearMap_comp {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
     [CompleteSpace F] {s : Set Ω} {N : ℕ} {g : ℕ → Ω → E} (h : BinaryModel μ s N g)
     (L : E →L[ℝ] F) : BinaryModel μ s N fun j ↦ L ∘ g j := by
-  obtain ⟨hE, hs, hpos, hfin, bit, hbit, H⟩ := h
-  -- Each generation takes finitely many values on `s`, so it is integrable there.
-  have hint (j : ℕ) (hj : j ≤ N) : IntegrableOn (g j) s μ := by
-    obtain ⟨val, hval, -⟩ := H j hj
-    have : IsFiniteMeasure (μ.restrict s) := isFiniteMeasure_restrict.2 hfin.ne
-    have hbits : Measurable fun ω ↦ fun i : Fin j ↦ bit i ω :=
-      measurable_pi_iff.2 fun i ↦ hbit i
-    refine (Integrable.of_finite (μ := (μ.restrict s).map fun ω ↦ fun i : Fin j ↦ bit i ω)
-      (f := val)).comp_measurable hbits |>.congr ?_
-    filter_upwards [ae_restrict_of_ae hval, ae_restrict_mem hs] with ω hω hωs
-    simp [hω, hωs]
+  obtain ⟨hE, hs, hpos, hfin, bit, hbit, H⟩ := binaryModel_iff.1 h
   refine ⟨‹_›, hs, hpos, hfin, bit, hbit, fun j hj ↦ ?_⟩
   obtain ⟨val, hval, hcell⟩ := H j hj
   refine ⟨L ∘ val, ?_, fun e ↦ ⟨(hcell e).1, ?_⟩⟩
   · filter_upwards [hval] with ω hω
     by_cases hωs : ω ∈ s <;> simp [hω, hωs]
   · simp only [Function.comp_apply]
-    rw [L.integral_comp_comm ((hint j hj).mono_set inter_subset_left),
-      L.integral_comp_comm ((hint N le_rfl).mono_set inter_subset_left), (hcell e).2]
+    rw [L.integral_comp_comm ((h.integrableOn hj).mono_set inter_subset_left),
+      L.integral_comp_comm ((h.integrableOn le_rfl).mono_set inter_subset_left), (hcell e).2]
 
 /-- **The generations of a binary model are prefix averages.** For a binary model `g` of length
 `N` on `s` there are measurable bits whose prefix cells in `s` of length `j ≤ N` have mass
@@ -364,5 +380,61 @@ theorem exists_binaryModel_ae_eq {F : Filtration ℕ m} {f : ℕ → Ω → E} (
     have := hk hij'
     simp only [t]
     split_ifs with h1 h2 h2 <;> first | omega | exact absurd ⟨h2.1, by omega⟩ h1
+
+/-- **Sampling at strictly increasing generations.** A martingale on dyadic levels that increase
+strictly, even up to null sets, is sampled by a finite binary model at strictly increasing
+generations ending at the last one. A zero initial value is preserved. -/
+theorem exists_binaryModel_strictMono_ae_eq_of_not_le {F : Filtration ℕ m} {f : ℕ → Ω → E}
+    (hf : Martingale f F μ) {n : ℕ} (hdy : ∀ j ≤ n, DyadicLevel μ (F j))
+    (hstrict : ∀ j < n, ¬ F (j + 1) ≤ eventuallyMeasurableSpace (F j) (ae μ)) :
+    ∃ (N : ℕ) (g : ℕ → Ω → E) (t : Fin (n + 1) → ℕ), BinaryModel μ univ N g ∧ StrictMono t ∧
+      t (Fin.last n) = N ∧ (∀ j : Fin (n + 1), f j =ᵐ[μ] g (t j)) ∧
+      (f 0 =ᵐ[μ] 0 → g 0 =ᵐ[μ] 0) := by
+  have := (hdy 0 n.zero_le).isProbabilityMeasure (F.le 0)
+  -- For `i < n` choose a set `A i` of level `i + 1` that is new even up to null sets.
+  have hA (i : Fin n) : ∃ A, MeasurableSet[F (i + 1)] A ∧
+      ¬ MeasurableSet[eventuallyMeasurableSpace (F i) (ae μ)] A := by
+    by_contra! h
+    exact hstrict i i.isLt h
+  choose A hA hA' using hA
+  let v : Ω → Fin n → ℝ := fun ω i ↦ (A i).indicator (fun _ ↦ 1) ω
+  have hvi (i : Fin n) : Integrable (fun ω ↦ v ω i) μ :=
+    (integrable_const 1).indicator (F.le _ _ (hA i))
+  have hw : Integrable (fun ω ↦ (f n ω, v ω)) μ := (hf.integrable n).prodMk (.of_eval hvi)
+  -- Sample `f` together with the conditional expectations of the indicators of the sets `A i`.
+  obtain ⟨N, g, t, hg, ht, htN, hfg, -⟩ :=
+    (martingale_condExp (fun ω ↦ (f n ω, v ω)) F μ).exists_binaryModel_ae_eq hdy
+  have hfst (j : Fin (n + 1)) : f j =ᵐ[μ] ContinuousLinearMap.fst ℝ E (Fin n → ℝ) ∘ g (t j) := by
+    have h := (ContinuousLinearMap.comp_condExp_comm hw (.fst ℝ E (Fin n → ℝ))).symm.trans
+      ((hfg j).fun_comp (ContinuousLinearMap.fst ℝ E (Fin n → ℝ)))
+    simp only [Function.comp_def, ContinuousLinearMap.coe_fst'] at h ⊢
+    exact (hf.condExp_ae_eq (Nat.lt_succ_iff.1 j.isLt)).symm.trans h
+  have hsnd (i : Fin n) (j : Fin (n + 1)) :
+      μ[(A i).indicator fun _ ↦ (1 : ℝ) | F j] =ᵐ[μ] fun ω ↦ (g (t j) ω).2 i := by
+    let L : E × (Fin n → ℝ) →L[ℝ] ℝ := (ContinuousLinearMap.proj i).comp (.snd ℝ E (Fin n → ℝ))
+    have h := (ContinuousLinearMap.comp_condExp_comm hw L).symm.trans ((hfg j).fun_comp L)
+    simpa only [Function.comp_def, L, ContinuousLinearMap.comp_apply,
+      ContinuousLinearMap.proj_apply, ContinuousLinearMap.coe_snd', v] using h
+  refine ⟨N, _, t, hg.continuousLinearMap_comp (.fst ℝ E (Fin n → ℝ)),
+    Fin.strictMono_iff_lt_succ.2 fun i ↦ (ht i.castSucc_le_succ).lt_of_ne fun hti ↦ ?_, htN, hfst,
+    fun h0 ↦ ?_⟩
+  · -- Equal generations at the times `i` and `i + 1` would make `A i` a set of level `i`.
+    refine hA' i (measurableSet_eventuallyMeasurableSpace_of_condExp_ae_eq ?_)
+    have h := hsnd i i.succ
+    rw [← hti] at h
+    refine ((hsnd i i.castSucc).trans h.symm).trans (.of_eq ?_)
+    exact condExp_of_stronglyMeasurable (F.le _) (stronglyMeasurable_const.indicator (hA i))
+      (hvi i)
+  · -- The initial generation is the mean of the last one, hence of `f n` and of `f 0`.
+    obtain ⟨_, -, -, h⟩ :=
+      (hg.continuousLinearMap_comp (.fst ℝ E (Fin n → ℝ))).exists_bit_ae_eq_indicator_setAverage
+    refine (h 0 N.zero_le).trans (.of_eq ?_)
+    have hlast := hfst (Fin.last n)
+    rw [htN, Fin.val_last] at hlast
+    have hmean : ∫ ω, f n ω ∂μ = 0 := by
+      rw [← integral_condExp (F.le 0),
+        integral_congr_ae ((hf.condExp_ae_eq n.zero_le).trans h0), Pi.zero_def, integral_zero]
+    funext ω
+    simpa [average_eq_integral] using (integral_congr_ae hlast).symm.trans hmean
 
 end MeasureTheory.Martingale
