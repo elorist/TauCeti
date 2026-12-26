@@ -72,8 +72,9 @@ multipliers, for both mask classes:
 * `TauCeti.TypeCotype.maskConst_lt_top_iff_of_momentBounds`: for every probability law with such
   multipliers, finiteness of either mask constant is the same at both moments.
 
-Real signs use Kahane's multipliers; uniform complex phases use the complex Kahane estimate
-through moment one. Moments below one are included, and no completeness assumption is needed.
+Real signs use Kahane's multipliers. Complex unit and standard circular Gaussian laws use the
+complex Kahane estimate through any intermediate moment at least one. Moments below one are
+included, and no completeness assumption is needed.
 
 ## References
 
@@ -498,21 +499,28 @@ theorem maskConst_le_sq_mul_of_momentBounds (hν : ∀ᵐ z ∂ν, ‖z‖ = 1)
     (fun _ x ↦ hpq.doubleNorm_le_of_ae_norm_eq_one hν x)
     (fun _ x ↦ hqp.doubleNorm_le_of_ae_norm_eq_one hν x)
 
+/-- For any probability law, single-sum moment multipliers at least one in both directions
+transport either mask constant with the square of their product. -/
+theorem maskConst_le_sq_mul_of_momentBounds_of_one_le
+    (hpq : MomentBound ν E q p K) (hqp : MomentBound ν E p q L) (hK : 1 ≤ K) (hL : 1 ≤ L) :
+    maskConst E M ν q ≤ ((K : ℝ≥0∞) * L) ^ 2 * maskConst E M ν p := by
+  simpa only [mul_pow] using maskConst_le_mul_of_doubleNorm_le (by finiteness)
+    (fun _ x ↦ hpq.doubleNorm_le_of_one_le hK x)
+    (fun _ x ↦ hqp.doubleNorm_le_of_one_le hL x)
+
 /-- For a probability law with single-sum moment multipliers in both directions, the full or
 triangular mask constant is finite at one moment exactly when it is at the other. The law need not
 be unimodular. -/
 theorem maskConst_lt_top_iff_of_momentBounds
     (hpq : MomentBound ν E q p K) (hqp : MomentBound ν E p q L) :
     maskConst E M ν p < ∞ ↔ maskConst E M ν q < ∞ := by
-  -- Multipliers at least one compare the double norms in both directions.
-  have hq (n : ℕ) (x : Fin n × Fin n → E) :=
-    (hpq.mono (le_max_left K 1)).doubleNorm_le_of_one_le (le_max_right K 1) x
-  have hp (n : ℕ) (x : Fin n × Fin n → E) :=
-    (hqp.mono (le_max_left L 1)).doubleNorm_le_of_one_le (le_max_right L 1) x
-  exact ⟨fun h ↦ (maskConst_le_mul_of_doubleNorm_le (by finiteness) hq hp).trans_lt
-      (ENNReal.mul_lt_top (by finiteness) h),
-    fun h ↦ (maskConst_le_mul_of_doubleNorm_le (by finiteness) hp hq).trans_lt
-      (ENNReal.mul_lt_top (by finiteness) h)⟩
+  have hq := hpq.mono (le_max_left K 1)
+  have hp := hqp.mono (le_max_left L 1)
+  constructor <;> intro h
+  · exact (maskConst_le_sq_mul_of_momentBounds_of_one_le hq hp
+      (le_max_right K 1) (le_max_right L 1)).trans_lt (ENNReal.mul_lt_top (by finiteness) h)
+  · exact (maskConst_le_sq_mul_of_momentBounds_of_one_le hp hq
+      (le_max_right L 1) (le_max_right K 1)).trans_lt (ENNReal.mul_lt_top (by finiteness) h)
 
 end MomentBound
 
@@ -540,31 +548,36 @@ theorem maskConst_rademacherMeasure_lt_top_iff (hp : 0 < p) (hq : 0 < q) :
 
 end Rademacher
 
-section Phase
+section Complex
 
 variable {E : Type*} [SeminormedAddCommGroup E] [NormedSpace ℂ E]
-  {M : Mask} {p q : ℝ}
+  {ν : Measure ℂ} [IsProbabilityMeasure ν] {M : Mask} {p q : ℝ}
 
-/-- Changing positive finite moments of either phase mask constant costs the squared
-product of the two complex Kahane multipliers, here taken through moment one. -/
-theorem maskConst_phaseLaw_le_kahaneConst_sq_mul (hp : 0 < p) (hq : 0 < q) :
-    maskConst E M (phaseLaw : Measure ℂ) (.ofReal q) ≤
-      (((4 * kahaneConst 1 q * kahaneConst p 1 : ℝ≥0) : ℝ≥0∞) *
-        (4 * kahaneConst 1 p * kahaneConst q 1 : ℝ≥0)) ^ 2 *
-          maskConst E M (phaseLaw : Measure ℂ) (.ofReal p) :=
-  maskConst_le_sq_mul_of_momentBounds isUnitLaw_phaseLaw.ae_norm_eq_one
-    (momentBound_of_isUnitLaw_or_isStandardGaussianLaw (.inl isUnitLaw_phaseLaw) hp le_rfl)
-    (momentBound_of_isUnitLaw_or_isStandardGaussianLaw (.inl isUnitLaw_phaseLaw) hq le_rfl)
+/-- For a complex unit or standard circular Gaussian law, changing positive finite moments of
+either mask constant costs at most the squared product of the two complex Kahane multipliers
+through any intermediate moment `b ≥ 1`. -/
+theorem maskConst_le_kahaneConst_sq_mul_of_isUnitLaw_or_isStandardGaussianLaw
+    (hν : ν.IsUnitLaw ∨ ν.IsStandardGaussianLaw) (hp : 0 < p) (hq : 0 < q) {b : ℝ} (hb : 1 ≤ b) :
+    maskConst E M ν (.ofReal q) ≤
+      (((4 * kahaneConst b q * kahaneConst p b : ℝ≥0) : ℝ≥0∞) *
+        (4 * kahaneConst b p * kahaneConst q b : ℝ≥0)) ^ 2 * maskConst E M ν (.ofReal p) := by
+  have hK {r s : ℝ} (hr : 0 < r) : 1 ≤ 4 * kahaneConst b s * kahaneConst r b :=
+    one_le_mul_of_one_le_of_one_le
+      (one_le_mul_of_one_le_of_one_le (by norm_num) (one_le_kahaneConst (zero_le_one.trans hb)))
+      (one_le_kahaneConst hr.le)
+  exact maskConst_le_sq_mul_of_momentBounds_of_one_le
+    (momentBound_of_isUnitLaw_or_isStandardGaussianLaw hν hp hb)
+    (momentBound_of_isUnitLaw_or_isStandardGaussianLaw hν hq hb) (hK hp) (hK hq)
 
-/-- Finiteness of the full or triangular phase mask constant is independent of the
-positive finite random moment. -/
-theorem maskConst_phaseLaw_lt_top_iff (hp : 0 < p) (hq : 0 < q) :
-    maskConst E M (phaseLaw : Measure ℂ) (.ofReal p) < ∞ ↔
-      maskConst E M (phaseLaw : Measure ℂ) (.ofReal q) < ∞ :=
+/-- For a complex unit or standard circular Gaussian law, finiteness of the full or triangular
+mask constant is independent of the positive finite random moment. -/
+theorem maskConst_lt_top_iff_of_isUnitLaw_or_isStandardGaussianLaw
+    (hν : ν.IsUnitLaw ∨ ν.IsStandardGaussianLaw) (hp : 0 < p) (hq : 0 < q) :
+    maskConst E M ν (.ofReal p) < ∞ ↔ maskConst E M ν (.ofReal q) < ∞ :=
   maskConst_lt_top_iff_of_momentBounds
-    (momentBound_of_isUnitLaw_or_isStandardGaussianLaw (.inl isUnitLaw_phaseLaw) hp le_rfl)
-    (momentBound_of_isUnitLaw_or_isStandardGaussianLaw (.inl isUnitLaw_phaseLaw) hq le_rfl)
+    (momentBound_of_isUnitLaw_or_isStandardGaussianLaw hν hp le_rfl)
+    (momentBound_of_isUnitLaw_or_isStandardGaussianLaw hν hq le_rfl)
 
-end Phase
+end Complex
 
 end TauCeti.TypeCotype
