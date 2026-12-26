@@ -30,7 +30,7 @@ public section
 
 noncomputable section
 
-open MeasureTheory
+open MeasureTheory ContinuousLinearMap
 open scoped ENNReal
 
 namespace TauCeti
@@ -47,8 +47,8 @@ and the scalar coordinates may be dependent or zero. -/
 theorem firstChaos_diagonal_iff (a : ι → Lp 𝕜 p μ) (b : ι → Lp 𝕜 q ν)
     (T : ι → E →ₗ[𝕜] F) {K : ℝ} (hK : 0 ≤ K) :
     (∀ (s : Finset ι) (x : ι → E),
-      ‖∑ i ∈ s, Lp.elementaryTensor (b i) (T i (x i))‖ ≤
-        K * ‖∑ i ∈ s, Lp.elementaryTensor (a i) (x i)‖) ↔
+      ‖∑ i ∈ s, (toSpanSingleton 𝕜 (T i (x i))).compLp (b i)‖ ≤
+        K * ‖∑ i ∈ s, (toSpanSingleton 𝕜 (x i)).compLp (a i)‖) ↔
     ∃! A : firstChaos a E →L[𝕜] firstChaos b F,
       ‖A‖ ≤ K ∧ ∀ i x, A (chaosTerm a i x) = chaosTerm b i (T i x) := by
   classical
