@@ -111,8 +111,9 @@ theorem CubeBound.eLpNorm_scalarTransform_predictable_le_of_martingaleOnCover
   have hL (j : ℕ) (hj : j ≤ n) : MemLp (f j) p μ := by
     have : SigmaFinite (μ.trim (F.le j)) := sigmaFiniteTrim_mono (F.le j) (F.mono (Nat.zero_le j))
     exact hf.memLp_of_le hj hp hfn
-  exact ENNReal.le_of_forall_ne_zero_le_add_mul (by finiteness)
-    (fun δ hδ ↦ hC.eLpNorm_scalarTransform_predictable_le_add_error hf hp hptop hL w hw
-      (fun j hj ↦ (eLpNorm_congr_ae (heq j hj)).symm.le.trans (hB j hj)) hδ)
+  exact ENNReal.le_of_forall_pos_le_add_mul (by finiteness)
+    (fun _ hδ ↦ hC.eLpNorm_scalarTransform_predictable_le_add_error hf hp hptop hL w hw
+      (fun j hj ↦ (eLpNorm_congr_ae (heq j hj)).symm.le.trans (hB j hj))
+      (ENNReal.coe_ne_zero.2 hδ.ne'))
 
 end TauCeti.UMD

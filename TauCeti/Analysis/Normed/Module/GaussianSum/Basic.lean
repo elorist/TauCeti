@@ -13,6 +13,7 @@ import Mathlib.Topology.Instances.RealVectorSpace
 import TauCeti.Analysis.InnerProductSpace.PiL2
 import TauCeti.MeasureTheory.Function.LpSeminorm.LpNorm
 import TauCeti.Probability.Distributions.Gaussian.MixedMoments
+import TauCeti.Probability.Distributions.Gaussian.Multivariate
 
 /-!
 # Second moments of finite Gaussian sums
@@ -94,11 +95,8 @@ Gaussian sum under the standard Gaussian law on Euclidean space, at every moment
 theorem _root_.MeasureTheory.Measure.lawNorm_gaussianReal (s : ℝ≥0∞) (x : ι → Y) :
     (gaussianReal 0 1).lawNorm s x =
       eLpNorm (gaussianSumCLM x) s (stdGaussian (EuclideanSpace ℝ ι)) := by
-  have hmp : MeasurePreserving (WithLp.toLp 2 : (ι → ℝ) → EuclideanSpace ℝ ι)
-      (Measure.pi fun _ ↦ gaussianReal 0 1) (stdGaussian _) :=
-    ⟨by fun_prop, map_pi_eq_stdGaussian⟩
-  rw [← eLpNorm_comp_measurePreserving (gaussianSumCLM x).continuous.aestronglyMeasurable hmp,
-    Measure.lawNorm_def]
+  rw [← eLpNorm_comp_measurePreserving (gaussianSumCLM x).continuous.aestronglyMeasurable
+    Probability.measurePreserving_toLp_pi_gaussianReal, Measure.lawNorm_def]
   simp only [Function.comp_def, gaussianSumCLM_apply]
 
 /-- The random `L²` norm with independent real standard Gaussian coefficients is the Gaussian

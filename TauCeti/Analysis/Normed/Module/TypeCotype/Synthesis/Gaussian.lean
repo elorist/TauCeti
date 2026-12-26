@@ -137,15 +137,11 @@ theorem eLpNorm_sum_smul_le_cot_mul_lawNorm (hg : IsStandardGaussianLaw g)
     (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).2 ((hcol i).trans_lt ENNReal.coe_lt_top)
   set G := lawNorm g 2 x
   have hG : G ≠ ∞ := (hg.memLp_id (by simp)).lawNorm_ne_top x
-  have hM : C * G + ENNReal.ofReal ‖WithLp.toLp 2 x‖ ≠ ∞ := by finiteness
-  refine ENNReal.le_of_forall_pos_le_add fun ε hε _ ↦ ?_
-  obtain ⟨δ, hδ, hδε⟩ := ENNReal.exists_nnreal_pos_mul_lt hM (ENNReal.coe_ne_zero.2 hε.ne')
+  refine ENNReal.le_of_forall_pos_le_add_mul
+    (K := C * G + ENNReal.ofReal ‖WithLp.toLp 2 x‖) (by finiteness) fun δ hδ ↦ ?_
   obtain ⟨H, hFH, hH⟩ :=
     hF.exists_simpleFunc_eLpNorm_sub_lt (by simp) (ENNReal.coe_ne_zero.2 hδ.ne')
-  refine (upper_approx hg F x hC.le h H hH hFH.le).trans ?_
-  calc
-    _ = C * A * G + δ * (C * G + ENNReal.ofReal ‖WithLp.toLp 2 x‖) := by ring
-    _ ≤ _ := add_le_add le_rfl hδε.le
+  exact (upper_approx hg F x hC.le h H hH hFH.le).trans_eq (by ring)
 
 /-- A lower scalar synthesis bound gives the reverse vector bound
 with the optimal Gaussian type-two constant. No upper frame bound is required. -/

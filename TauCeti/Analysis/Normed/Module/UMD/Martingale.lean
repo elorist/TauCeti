@@ -114,8 +114,8 @@ theorem CubeBound.eLpNorm_scalarTransform_le_of_martingaleOnCover
   have hL (j : ℕ) (hj : j ≤ n) : MemLp (f j) p μ := by
     have : SigmaFinite (μ.trim (F.le j)) := sigmaFiniteTrim_mono (F.le j) (F.mono (Nat.zero_le j))
     exact hf.memLp_of_le hj hp hfn
-  exact ENNReal.le_of_forall_ne_zero_le_add_mul (by finiteness)
-    (fun δ hδ ↦ hC.approx_bound hf hp hptop hL c hc hδ)
+  exact ENNReal.le_of_forall_pos_le_add_mul (by finiteness)
+    (fun _ hδ ↦ hC.approx_bound hf hp hptop hL c hc (ENNReal.coe_ne_zero.2 hδ.ne'))
 
 /-- A cube bound controls every finite locally centered Lᵖ difference sequence on a
 sigma-finite filtration, with the same constant. The differences need not be globally

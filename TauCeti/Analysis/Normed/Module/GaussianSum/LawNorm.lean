@@ -9,7 +9,6 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import TauCeti.Probability.RandomSums.CoefficientLaw
 import TauCeti.Analysis.Normed.Module.GaussianSum.ComplexCovariance
 import TauCeti.Analysis.RCLike.Basic
-import TauCeti.Probability.RandomSums.Norm.Map
 
 /-!
 # Covariance comparison for standard Gaussian laws

@@ -67,10 +67,11 @@ theorem ofReal_norm_toLp_sum_smul_le_mul_lawNorm (S : Matrix ι κ 𝕜)
     hS (WithLp.toLp 2 fun j ↦ f (x j))
 
 /-- A lower scalar synthesis bound gives the reverse vector synthesis bound with the standard
-Gaussian type-two constant. No upper scalar bound or injectivity hypothesis is needed. -/
+Gaussian type-two constant, which may be infinite. No upper scalar bound or injectivity
+hypothesis is needed. -/
 theorem mul_lawNorm_le_mul_ofReal_norm_toLp_sum_smul (S : Matrix ι κ 𝕜)
     (hg : IsStandardGaussianLaw g) (x : κ → E)
-    {B T : ℝ≥0} (hT : typeAt E g 2 2 (Fintype.card ι) ≤ T)
+    {B : ℝ≥0} {T : ℝ≥0∞} (hT : typeAt E g 2 2 (Fintype.card ι) ≤ T)
     (hS : ∀ a : EuclideanSpace 𝕜 κ, B * ‖a‖ ≤ ‖WithLp.toLp 2 (S *ᵥ WithLp.ofLp a)‖) :
     B * lawNorm g 2 x ≤
       T * ENNReal.ofReal ‖WithLp.toLp 2 (fun i ↦ ∑ j, S i j • x j)‖ := by
